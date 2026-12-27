@@ -1,4 +1,6 @@
+import logging
 import os
+import time
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,6 +11,24 @@ from .routers import auth, preferences, stocks, watchlist, research, market
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Multi-Agent Stock Research Analyst")
+
+logging.basicConfig(level=logging.INFO,
+                    format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("api")
+
+
+@app.middleware("http")
+async def log_requests(request, call_next):
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        log.exception("%s %s crashed", request.method, request.url.path)
+        raise
+    ms = (time.perf_counter() - start) * 1000
+    log.info("%s %s -> %s (%.0f ms)", request.method, request.url.path,
+             response.status_code, ms)
+    return response
 
 origins = [o.strip() for o in os.getenv(
     "CORS_ORIGINS", "http://localhost:5173,http://localhost:3000").split(",") if o.strip()]
