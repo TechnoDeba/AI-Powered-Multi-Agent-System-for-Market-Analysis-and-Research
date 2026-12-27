@@ -29,3 +29,6 @@ yarn-debug.log*
 .idea/
 .DS_Store
 *.safe*
+
+.github/
+scripts/
