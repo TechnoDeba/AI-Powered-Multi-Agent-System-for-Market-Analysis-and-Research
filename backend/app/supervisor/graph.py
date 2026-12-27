@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Annotated, Any, Callable, TypedDict
 
-from . import report as report_mod
+from ..reporting import builder as report_mod
 from .understand import understand
 from .validators import VALIDATORS
 

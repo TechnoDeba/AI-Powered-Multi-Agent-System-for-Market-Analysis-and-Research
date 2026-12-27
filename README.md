@@ -512,8 +512,32 @@ understand_request -> plan_steps -> select_task -+-> run_agent -> validate_outpu
 | Handle failed retrieval and incomplete outputs | A failed step is caught; downstream steps that cannot run are skipped (for example no market data means no technical analysis) while independent ones continue. |
 | Retry failed steps within configured limits | Provider or network failures and incomplete outputs are retried up to `SUPERVISOR_MAX_RETRIES` times (default 2) with doubling waits (`SUPERVISOR_BACKOFF_SECONDS`). Wrong symbols and too little data are not retried. |
 | Identify conflicting findings | Reuses the Risk agent's rules, or runs them directly when Risk was not requested, to compare the agents and report disagreements with what to check. |
-| Trigger final report generation | The report is written only once every planned task is finished or marked unavailable. It is composed solely from validated outputs, shows what is unavailable and why, and can be downloaded as Markdown or as a PDF (`GET /api/supervisor/{id}/report.pdf`, built in `supervisor/pdf.py` and `supervisor/charts.py`). The PDF opens with risk and reliability gauges and each analysis section starts with its charts: revenue, net income and margins; price with moving averages and RSI; news tone and daily sentiment; risk by category, drawdown and the possible price range. The workflow graph and task table are on the last page. A chart is drawn only when its data exists, never estimated. |
+| Trigger final report generation | The report is written only once every planned task is finished or marked unavailable. It is composed solely from validated outputs, shows what is unavailable and why, and can be downloaded as Markdown. |
 
 As the specification requires, if the News agent fails the supervisor retries and then marks the news analysis unavailable. It never invents news: the report lists the News analysis under "Unavailable analyses" and the Risk agent records the gap as missing evidence.
 
 Install LangGraph with `pip install -r requirements.txt` (it is listed there). If the package is missing, a built-in runner executes the same nodes in the same order and the run records which engine was used. Settings: `SUPERVISOR_MAX_RETRIES`, `SUPERVISOR_BACKOFF_SECONDS`. Re-run `python init_db.py` to add the `supervisor_runs` table.
+
+## Module 8: AI-powered research report generation
+
+The Supervisor (Module 7) now ends by writing one structured report that combines the findings of all agents. It appears on the **Report** tab of a Research assistant run, with **Download PDF** and **Download Markdown** buttons.
+
+| Required content | Where it is in the report |
+|---|---|
+| Company overview | Profile (sector, industry, country, exchange, currency, description), latest close, market capitalisation, 52-week range |
+| Fundamental analysis | Reported statement figures, calculated ratios and growth, rule-based assessment, AI model estimate |
+| Technical analysis | Last close and live quote, indicators (SMA, EMA, RSI, MACD, ATR, volatility, returns), trend verdict and conditions, model view, price chart |
+| News and sentiment summary | Story counts, average score, events, key headlines with links and dates, why each matters, sentiment-by-day chart |
+| Risk assessment | Volatility, drawdown, Value at Risk, beta, risk score, financial and sector risks, 6 scenarios, drawdown and scenario charts |
+| Conflicting findings | Disagreements between agents with severity and what to check, and how each agent leans |
+| Supporting source links and timestamps | A sources section: market data provider, statement fiscal year, every news item and SEC filing with its link and publication date, model training data |
+| Data limitations and uncertainty | Unavailable analyses and why, incomplete parts, retries, missing or outdated data, and an explanation of limitations |
+| Downloadable PDF or Markdown | `GET /api/supervisor/{run_id}/report.pdf` and `.md` |
+
+**Fact, calculated metric or AI interpretation.** Every statement carries one of three labels, in the app (with checkboxes to show or hide each kind), in the PDF (colour-coded) and in the Markdown:
+
+- **Fact**: reported by a source, such as statement figures, prices, headlines and the company profile, shown with its source and date.
+- **Calculated**: computed by this system from those facts, such as ratios, indicators, volatility and simulated ranges.
+- **AI interpretation**: a judgement from the agents' rules or machine-learning models, such as trend verdicts, sentiment labels, risk judgements and conflicts, with its basis stated (for example "rule-based" or "model, 78% accurate on unseen data").
+
+The report only contains what the agents produced. An analysis that is unavailable is stated as unavailable and left out; nothing is estimated in its place. PDF generation uses `reportlab` and `matplotlib` (both in `requirements.txt`).

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Download, FileText } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { api } from '../api.js'
 import { fmtDateTime } from '../format.js'
 import Page from '../components/Page.jsx'
+import ReportView from '../components/ReportView.jsx'
 import WorkflowGraph from '../components/WorkflowGraph.jsx'
 import { STATUS } from './SupervisorPage.jsx'
 
@@ -14,27 +15,17 @@ const LVL = { info: '#5B6180', warning: '#E08A00', error: '#C0392B' }
 const PATH = { Fundamental: 'fundamental', Technical: 'technical', News: 'news', Risk: 'risk' }
 const Tag = ({ c, children }) => <span className="mr-2 inline-block border px-2 py-0.5 text-xs font-semibold" style={{ color: c, borderColor: c }}>{children}</span>
 
-function save(blob, name) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 function Report({ r, d }) {
   const rep = r.report
-  const [busy, setBusy] = useState(false)
-  const [pdfErr, setPdfErr] = useState('')
   if (!rep) return <div className="border-l-4 border-loss bg-loss/10 px-4 py-3">No analysis could be completed, so no report was written. See the Plan and progress and Agent trace tabs for the reasons.</div>
-  const download = () => save(new Blob([rep.markdown], { type: 'text/markdown' }), `${d.ticker}-research-report.md`)
-  async function downloadPdf() {
-    setBusy(true); setPdfErr('')
-    try { save(await api.supervisorPdf(d.run_id), `${d.ticker}-research-report.pdf`) } catch (e) { setPdfErr(e.message) } finally { setBusy(false) }
+  function download() {
+    const url = URL.createObjectURL(new Blob([rep.markdown], { type: 'text/markdown' }))
+    const a = document.createElement('a'); a.href = url; a.download = `${d.ticker}-research-report.md`; a.click(); URL.revokeObjectURL(url)
   }
+  if (rep.version === 2) return <ReportView rep={rep} runId={d.run_id} />
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center gap-4"><button onClick={downloadPdf} disabled={busy} className="btn-line btn-sm inline-flex items-center gap-2 disabled:opacity-60"><FileText size={15} /> {busy ? 'Preparing PDF…' : 'Download report (PDF)'}</button>
-        <button onClick={download} className="btn-line btn-sm inline-flex items-center gap-2"><Download size={15} /> Download report (Markdown)</button>
-        {pdfErr && <span role="alert" className="text-sm text-loss">{pdfErr}</span>}
+      <div className="mb-6 flex flex-wrap items-center gap-4"><button onClick={download} className="btn-line btn-sm inline-flex items-center gap-2"><Download size={15} /> Download report (Markdown)</button>
         <span className="flex flex-wrap gap-3 text-sm">{Object.entries(r.links).map(([k, id]) => <Link key={k} to={`/dashboard/${PATH[k]}/${id}`} className="underline">Open {k.toLowerCase()} analysis</Link>)}</span></div>
       <div className="space-y-9">{rep.sections.map((s) => (
         <section key={s.title}><h3 className="mb-2 text-xl font-semibold tracking-tight">{s.title}</h3>
@@ -84,7 +75,7 @@ export default function SupervisorDetail() {
   if (err) return <Page title="Research assistant"><p className="text-loss">{err}</p><Link to="/dashboard/research-run" className="btn-line mt-4 inline-block">Back</Link></Page>
   if (!d) return <Page title="Research assistant"><p className="text-mute">Loading…</p></Page>
   const r = d.result, [label, color] = STATUS[d.status]
-  const Body = { Report, 'Workflow graph': WorkflowGraph, 'Plan and progress': Plan, 'Agent trace': Trace, Conflicts, 'How it works': How }[tab]
+  const Body = { Report, 'Workflow graph': ({ r }) => <WorkflowGraph r={r} />, 'Plan and progress': Plan, 'Agent trace': Trace, Conflicts, 'How it works': How }[tab]
   return (
     <Page title={`${d.company_name} (${d.ticker})`} aside={`${d.completed_tasks} of ${d.total_tasks} tasks done`}>
       <p className="mb-3 text-sm text-mute"><Link to="/dashboard/research-run" className="underline">All research runs</Link> · {d.market} · run {fmtDateTime(d.created_at)} · engine: {r.engine}</p>

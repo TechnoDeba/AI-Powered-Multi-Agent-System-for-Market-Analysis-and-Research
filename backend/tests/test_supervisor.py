@@ -98,7 +98,7 @@ def test_full_success():
     s = run()
     assert s["status"] == "completed" and all(t["status"] in ("done", "done_with_warnings") for t in s["tasks"].values())
     titles = [x["title"] for x in s["report"]["sections"]]
-    assert "Executive summary" in titles and "News and sentiment" in titles and s["conflicts"]["source"] == "Risk agent"
+    assert "Company overview" in titles and "News and sentiment summary" in titles and s["conflicts"]["source"] == "Risk agent"
     assert s["links"] == {"Fundamental": 1, "Technical": 2, "News": 3, "Risk": 4}
 
 
@@ -113,7 +113,7 @@ def test_news_failure_marked_unavailable_and_nothing_invented():  # the specific
     s = run(news=flaky(99, ProviderError("no news could be retrieved")))
     assert s["tasks"]["News"]["status"] == "unavailable" and s["tasks"]["News"]["attempts"] == 3 and s["status"] == "partial"
     titles = [x["title"] for x in s["report"]["sections"]]
-    assert "News and sentiment" not in titles and "Unavailable analyses" in titles and "News" not in s["results"]
+    assert "News analysis is unavailable" in str([i["text"] for x in s["report"]["sections"] if x["id"] == "news" for i in x["items"]]) and "News" not in s["results"]
     assert "News" in s["results"].get("Risk", {}).get("errors", {}) and s["tasks"]["Risk"]["status"] in ("done", "done_with_warnings")
     assert "No substitute was generated" in s["report"]["markdown"] and s["report"]["unavailable"][0]["agent"] == "News"
 
