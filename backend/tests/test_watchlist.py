@@ -189,3 +189,66 @@ def test_invalid_ticker_rejected(client):
     res_bad = client.post("/api/watchlist", json={"ticker": "INVALID$$$SYMBOL"})
     assert res_bad.status_code in (400, 422)
 
+
+def test_named_watchlist_crud_and_duplicate_protection(client):
+    client.cookies.clear()
+    register_and_login(client, "wl_group_crud@example.com", "Group User")
+
+    # Create named watchlist
+    res_c = client.post("/api/watchlist/lists", json={"name": "Core India"})
+    assert res_c.status_code == 201
+    wl = res_c.json()
+    wl_id = wl["watchlist_id"]
+    assert wl["name"] == "Core India"
+
+    # Duplicate watchlist name -> 409
+    res_dup_name = client.post("/api/watchlist/lists", json={"name": "Core India"})
+    assert res_dup_name.status_code == 409
+
+    # Add stock
+    res_add = client.post(f"/api/watchlist/lists/{wl_id}/stocks", json={"ticker": "infy.ns"})
+    assert res_add.status_code == 201
+    item = res_add.json()
+    assert item["ticker"] == "INFY.NS"
+
+    # Duplicate stock inside same watchlist -> 409
+    res_dup_stock = client.post(f"/api/watchlist/lists/{wl_id}/stocks", json={"ticker": "INFY.NS"})
+    assert res_dup_stock.status_code == 409
+
+    # List returns created watchlist with item
+    res_list = client.get("/api/watchlist/lists")
+    assert res_list.status_code == 200
+    assert res_list.json()["count"] == 1
+    assert res_list.json()["data"][0]["items"][0]["ticker"] == "INFY.NS"
+
+    # Remove stock
+    res_rm = client.delete(f"/api/watchlist/lists/{wl_id}/stocks/{item['item_id']}")
+    assert res_rm.status_code == 200
+
+    # Delete watchlist
+    res_del = client.delete(f"/api/watchlist/lists/{wl_id}")
+    assert res_del.status_code == 200
+    assert client.get("/api/watchlist/lists").json()["count"] == 0
+
+
+def test_named_watchlist_user_ownership_isolation(client):
+    client.cookies.clear()
+    register_and_login(client, "wl_group_a@example.com", "Group A")
+    wl_a = client.post("/api/watchlist/lists", json={"name": "Alpha"}).json()
+    item_a = client.post(f"/api/watchlist/lists/{wl_a['watchlist_id']}/stocks", json={"ticker": "TCS.NS"}).json()
+
+    client.cookies.clear()
+    register_and_login(client, "wl_group_b@example.com", "Group B")
+    # User B cannot see, modify, or delete User A's watchlist
+    assert client.get("/api/watchlist/lists").json()["count"] == 0
+    assert client.post(f"/api/watchlist/lists/{wl_a['watchlist_id']}/stocks", json={"ticker": "AAPL"}).status_code == 404
+    assert client.delete(f"/api/watchlist/lists/{wl_a['watchlist_id']}/stocks/{item_a['item_id']}").status_code == 404
+    assert client.delete(f"/api/watchlist/lists/{wl_a['watchlist_id']}").status_code == 404
+
+
+def test_named_watchlist_unauthenticated_401(client):
+    client.cookies.clear()
+    assert client.get("/api/watchlist/lists").status_code == 401
+    assert client.post("/api/watchlist/lists", json={"name": "Test"}).status_code == 401
+    assert client.delete("/api/watchlist/lists/1").status_code == 401
+

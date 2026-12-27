@@ -8,11 +8,20 @@ from app.schemas.watchlist import (
     SavedStockCreate,
     SavedStockResponse,
     WatchlistResponse,
+    WatchlistGroupCreate,
+    WatchlistGroupResponse,
+    WatchlistGroupListResponse,
+    WatchlistItemResponse,
 )
 from app.services.watchlist_service import (
     add_stock_to_watchlist,
     get_user_watchlist,
     remove_stock_from_watchlist,
+    list_watchlist_groups,
+    create_watchlist_group,
+    delete_watchlist_group,
+    add_stock_to_watchlist_group,
+    remove_stock_from_watchlist_group,
 )
 
 router = APIRouter(
@@ -81,5 +90,85 @@ def remove_from_watchlist(
         db=db,
         user_id=current_user.user_id,
         saved_stock_id=saved_stock_id,
+    )
+
+
+@router.get(
+    "/lists",
+    response_model=WatchlistGroupListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="List authenticated user's named custom watchlists",
+)
+def get_named_watchlists(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WatchlistGroupListResponse:
+    groups = list_watchlist_groups(db=db, user_id=current_user.user_id)
+    return WatchlistGroupListResponse(status="success", count=len(groups), data=groups)
+
+
+@router.post(
+    "/lists",
+    response_model=WatchlistGroupResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a named custom watchlist",
+)
+def create_named_watchlist(
+    payload: WatchlistGroupCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WatchlistGroupResponse:
+    return create_watchlist_group(db=db, user=current_user, payload=payload)
+
+
+@router.delete(
+    "/lists/{watchlist_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Delete an owned named custom watchlist",
+)
+def delete_named_watchlist(
+    watchlist_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return delete_watchlist_group(db=db, user_id=current_user.user_id, watchlist_id=watchlist_id)
+
+
+@router.post(
+    "/lists/{watchlist_id}/stocks",
+    response_model=WatchlistItemResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a stock ticker to a named watchlist",
+)
+def add_stock_to_named_watchlist(
+    watchlist_id: int,
+    payload: SavedStockCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WatchlistItemResponse:
+    return add_stock_to_watchlist_group(
+        db=db,
+        user=current_user,
+        watchlist_id=watchlist_id,
+        payload=payload,
+    )
+
+
+@router.delete(
+    "/lists/{watchlist_id}/stocks/{item_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Remove a stock from a named watchlist",
+)
+def remove_stock_from_named_watchlist(
+    watchlist_id: int,
+    item_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return remove_stock_from_watchlist_group(
+        db=db,
+        user_id=current_user.user_id,
+        watchlist_id=watchlist_id,
+        item_id=item_id,
     )
 

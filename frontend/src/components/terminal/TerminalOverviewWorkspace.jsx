@@ -47,6 +47,7 @@ export default function TerminalOverviewWorkspace({
   historyError = null,
   fetchResearchHistory = () => {},
   onSelectReport = () => {},
+  onGenerateAIReport = null,
   watchlist = [],
   loadingWatchlist = false,
   watchlistError = null,
@@ -153,7 +154,7 @@ export default function TerminalOverviewWorkspace({
               </div>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => onAddToWatchlist(currentTicker)}
@@ -278,7 +279,7 @@ export default function TerminalOverviewWorkspace({
       {overview && (
         <section className="neu-card p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-slate-300/70 pb-2.5">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Building2 className="h-4 w-4 text-blue-600" />
               <h3 className="text-sm font-bold text-slate-900">Company Overview</h3>
             </div>
@@ -287,45 +288,114 @@ export default function TerminalOverviewWorkspace({
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <div className="neu-inset p-3">
-              <span className="text-xs text-slate-600 block">Market Cap</span>
-              <span className="text-sm font-bold font-mono text-slate-900">
-                {overview.market_cap ? Number(overview.market_cap).toLocaleString() : 'N/A'}
-              </span>
-            </div>
-            <div className="neu-inset p-3">
-              <span className="text-xs text-slate-600 block">P/E Ratio</span>
-              <span className="text-sm font-bold font-mono text-slate-900">
-                {overview.pe_ratio !== undefined && overview.pe_ratio !== null ? Number(overview.pe_ratio).toFixed(2) : 'N/A'}
-              </span>
-            </div>
-            <div className="neu-inset p-3">
-              <span className="text-xs text-slate-600 block">52W High</span>
-              <span className="text-sm font-bold font-mono text-teal-700">
-                {overview.week_52_high !== undefined && overview.week_52_high !== null ? Number(overview.week_52_high).toFixed(2) : 'N/A'}
-              </span>
-            </div>
-            <div className="neu-inset p-3">
-              <span className="text-xs text-slate-600 block">52W Low</span>
-              <span className="text-sm font-bold font-mono text-red-600">
-                {overview.week_52_low !== undefined && overview.week_52_low !== null ? Number(overview.week_52_low).toFixed(2) : 'N/A'}
-              </span>
-            </div>
-            <div className="neu-inset p-3">
-              <span className="text-xs text-slate-600 block">Div. Yield</span>
-              <span className="text-sm font-bold font-mono text-slate-900">
-                {overview.dividend_yield !== undefined && overview.dividend_yield !== null ? `${(Number(overview.dividend_yield) * 100).toFixed(2)}%` : 'N/A'}
-              </span>
-            </div>
-            <div className="neu-inset p-3">
-              <span className="text-xs text-slate-600 block">Avg Volume</span>
-              <span className="text-sm font-bold font-mono text-slate-900">
-                {overview.average_volume ? Number(overview.average_volume).toLocaleString() : 'N/A'}
-              </span>
-            </div>
+            {(() => {
+              const currencySym =
+                currency === 'INR' ? '₹'
+                : currency === 'USD' ? '$'
+                : currency === 'EUR' ? '€'
+                : currency === 'GBP' ? '£'
+                : currency === 'JPY' ? '¥'
+                : '';
+              const week52High = overview.fifty_two_week_high ?? overview.week_52_high;
+              const week52Low = overview.fifty_two_week_low ?? overview.week_52_low;
+              const rawMcap = overview.market_cap !== undefined && overview.market_cap !== null ? Number(overview.market_cap) : null;
+              const formatCompactMcap = (val) => {
+                if (val === null || !Number.isFinite(val) || val <= 0) return 'N/A';
+                if (val >= 1e12) return `${currencySym}${(val / 1e12).toFixed(2)}T`;
+                if (val >= 1e9) return `${currencySym}${(val / 1e9).toFixed(2)}B`;
+                if (val >= 1e6) return `${currencySym}${(val / 1e6).toFixed(2)}M`;
+                return `${currencySym}${val.toLocaleString()}`;
+              };
+              return (
+                <>
+                  <div className="neu-inset p-3">
+                    <span className="text-xs text-slate-600 block">Market Cap</span>
+                    <span className="text-sm font-bold font-mono text-slate-900" data-testid="overview-market-cap">
+                      {formatCompactMcap(rawMcap)}
+                    </span>
+                  </div>
+                  <div className="neu-inset p-3">
+                    <span className="text-xs text-slate-600 block">P/E Ratio</span>
+                    <span className="text-sm font-bold font-mono text-slate-900">
+                      {overview.pe_ratio !== undefined && overview.pe_ratio !== null ? Number(overview.pe_ratio).toFixed(2) : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="neu-inset p-3">
+                    <span className="text-xs text-slate-600 block">52W High</span>
+                    <span className="text-sm font-bold font-mono text-teal-700" data-testid="overview-52w-high">
+                      {week52High !== undefined && week52High !== null && Number.isFinite(Number(week52High))
+                        ? `${currencySym}${Number(week52High).toFixed(2)}`
+                        : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="neu-inset p-3">
+                    <span className="text-xs text-slate-600 block">52W Low</span>
+                    <span className="text-sm font-bold font-mono text-red-600" data-testid="overview-52w-low">
+                      {week52Low !== undefined && week52Low !== null && Number.isFinite(Number(week52Low))
+                        ? `${currencySym}${Number(week52Low).toFixed(2)}`
+                        : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="neu-inset p-3">
+                    <span className="text-xs text-slate-600 block">Div. Yield</span>
+                    <span className="text-sm font-bold font-mono text-slate-900" data-testid="overview-dividend-yield">
+                      {overview.dividend_yield !== undefined && overview.dividend_yield !== null && Number.isFinite(Number(overview.dividend_yield))
+                        ? `${(Number(overview.dividend_yield) * 100).toFixed(2)}%`
+                        : 'N/A'}
+                    </span>
+                  </div>
+                  <div className="neu-inset p-3">
+                    <span className="text-xs text-slate-600 block">Avg Volume</span>
+                    <span className="text-sm font-bold font-mono text-slate-900">
+                      {overview.average_volume ? Number(overview.average_volume).toLocaleString() : 'N/A'}
+                    </span>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </section>
       )}
+
+      {/* ── Module 9 Quick-Access Analysis & Report Hub ── */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid="module9-analysis-hub">
+        {[
+          {
+            id: 'fundamental-analysis-agent',
+            title: 'Fundamental Analysis',
+            subtitle: 'Module 2 • Statements & Ratios',
+          },
+          {
+            id: 'news-sentiment-agent',
+            title: 'News & Sentiment',
+            subtitle: 'Module 5 • Filings & Sources',
+          },
+          {
+            id: 'risk-analysis-agent',
+            title: 'Risk Analysis',
+            subtitle: 'Module 6 • VaR, Beta & Stress Tests',
+          },
+          {
+            id: 'ai-report',
+            title: 'Consolidated Report',
+            subtitle: 'Module 8 • PDF & Markdown Export',
+          },
+        ].map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => onSelectWorkspace(card.id)}
+            className="neu-card p-3.5 text-left hover:border-blue-300/80 transition-all group"
+          >
+            <span className="text-xs font-bold text-slate-900 group-hover:text-blue-700 block">
+              {card.title}
+            </span>
+            <span className="text-[11px] font-mono text-slate-500 mt-0.5 block">
+              {card.subtitle}
+            </span>
+          </button>
+        ))}
+      </section>
 
       {/* ── Market Snapshot Bento Grid (with Mini Sparklines) ── */}
       <MarketSnapshotBento
@@ -370,6 +440,7 @@ export default function TerminalOverviewWorkspace({
             error={historyError}
             onRefresh={fetchResearchHistory}
             onSelectReport={onSelectReport}
+            onGenerateAIReport={onGenerateAIReport}
             userEmail={user.email}
           />
         </div>

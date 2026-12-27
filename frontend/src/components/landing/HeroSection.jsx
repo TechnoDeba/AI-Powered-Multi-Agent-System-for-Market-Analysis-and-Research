@@ -79,7 +79,7 @@ export default function HeroSection({ onExplore, reducedMotion = false }) {
             <div className="inline-flex items-center gap-2.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-1.5 backdrop-blur-md">
               <span className="h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]" />
               <span className="text-[11px] font-mono font-semibold tracking-[0.18em] text-cyan-200 uppercase">
-                Modules 1–5 Unified Financial Suite
+                Modules 1–8 Unified Financial Suite
               </span>
             </div>
 
@@ -132,7 +132,7 @@ export default function HeroSection({ onExplore, reducedMotion = false }) {
             {/* Grounded Capability Summary Strip */}
             <div className="hero-fade-up grid grid-cols-3 gap-4 pt-5 border-t border-white/10 max-w-lg">
               <div>
-                <div className="text-xl sm:text-2xl font-mono font-bold text-white">5</div>
+                <div className="text-xl sm:text-2xl font-mono font-bold text-white">8</div>
                 <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Active Modules</div>
               </div>
               <div>

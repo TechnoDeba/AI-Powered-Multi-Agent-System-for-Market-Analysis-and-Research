@@ -15,6 +15,7 @@ import Spinner from '../ui/Spinner';
 import AlertBanner from '../ui/AlertBanner';
 import PDFExportButton from '../ui/PDFExportButton';
 import CompanyAutocompleteInput from '../ui/CompanyAutocompleteInput';
+import CustomWatchlistsPanel from './CustomWatchlistsPanel';
 
 export default function WatchlistSection({
   watchlist = [],
@@ -441,6 +442,11 @@ export default function WatchlistSection({
           </table>
         </div>
       )}
+
+      {/* ── Module 9: Named Custom Watchlists (PostgreSQL) ── */}
+      <div className="pt-2">
+        <CustomWatchlistsPanel onSelectStock={handleResearchClick} />
+      </div>
     </section>
   );
 }

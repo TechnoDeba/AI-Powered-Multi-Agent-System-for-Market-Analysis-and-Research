@@ -5,8 +5,15 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.models.saved_stock import SavedStock
+from app.models.watchlist_group import Watchlist, WatchlistItem
 from app.models.user import User
-from app.schemas.watchlist import SavedStockCreate, SavedStockResponse
+from app.schemas.watchlist import (
+    SavedStockCreate,
+    SavedStockResponse,
+    WatchlistGroupCreate,
+    WatchlistGroupResponse,
+    WatchlistItemResponse,
+)
 from app.services.validation_service import validate_ticker_symbol
 from app.services.stock_service import PREDEFINED_UNIVERSE
 
@@ -175,4 +182,151 @@ def remove_stock_from_watchlist(
         "status": "success",
         "message": f"Stock '{removed_ticker}' successfully removed from watchlist.",
     }
+
+
+def _serialize_watchlist_group(group: Watchlist) -> WatchlistGroupResponse:
+    items: List[WatchlistItemResponse] = []
+    for item in group.items or []:
+        company_name, exchange = resolve_stock_display_metadata(item.ticker)
+        items.append(
+            WatchlistItemResponse(
+                item_id=item.item_id,
+                watchlist_id=item.watchlist_id,
+                ticker=item.ticker,
+                company_name=company_name,
+                exchange=exchange,
+                created_at=item.created_at,
+            )
+        )
+    return WatchlistGroupResponse(
+        watchlist_id=group.watchlist_id,
+        user_id=group.user_id,
+        name=group.name,
+        created_at=group.created_at,
+        items=items,
+    )
+
+
+def list_watchlist_groups(db: Session, user_id: int) -> List[WatchlistGroupResponse]:
+    groups = (
+        db.query(Watchlist)
+        .filter(Watchlist.user_id == user_id)
+        .order_by(Watchlist.created_at.desc())
+        .all()
+    )
+    return [_serialize_watchlist_group(g) for g in groups]
+
+
+def create_watchlist_group(
+    db: Session,
+    user: User,
+    payload: WatchlistGroupCreate,
+) -> WatchlistGroupResponse:
+    clean_name = payload.name.strip()
+    existing = (
+        db.query(Watchlist)
+        .filter(Watchlist.user_id == user.user_id, Watchlist.name == clean_name)
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Watchlist '{clean_name}' already exists.",
+        )
+    group = Watchlist(user_id=user.user_id, name=clean_name)
+    db.add(group)
+    try:
+        db.commit()
+        db.refresh(group)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Watchlist '{clean_name}' already exists.",
+        )
+    return _serialize_watchlist_group(group)
+
+
+def delete_watchlist_group(db: Session, user_id: int, watchlist_id: int) -> dict:
+    group = db.query(Watchlist).filter(Watchlist.watchlist_id == watchlist_id).first()
+    if not group or group.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Watchlist not found.",
+        )
+    name = group.name
+    db.delete(group)
+    db.commit()
+    return {"status": "success", "message": f"Watchlist '{name}' deleted."}
+
+
+def add_stock_to_watchlist_group(
+    db: Session,
+    user: User,
+    watchlist_id: int,
+    payload: SavedStockCreate,
+) -> WatchlistItemResponse:
+    group = db.query(Watchlist).filter(Watchlist.watchlist_id == watchlist_id).first()
+    if not group or group.user_id != user.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Watchlist not found.",
+        )
+    clean_ticker = validate_ticker_symbol(payload.ticker)
+    existing = (
+        db.query(WatchlistItem)
+        .filter(WatchlistItem.watchlist_id == watchlist_id, WatchlistItem.ticker == clean_ticker)
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Stock '{clean_ticker}' is already in '{group.name}'.",
+        )
+    item = WatchlistItem(
+        watchlist_id=watchlist_id,
+        user_id=user.user_id,
+        ticker=clean_ticker,
+    )
+    db.add(item)
+    try:
+        db.commit()
+        db.refresh(item)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Stock '{clean_ticker}' is already in '{group.name}'.",
+        )
+    company_name, exchange = resolve_stock_display_metadata(clean_ticker)
+    return WatchlistItemResponse(
+        item_id=item.item_id,
+        watchlist_id=item.watchlist_id,
+        ticker=item.ticker,
+        company_name=company_name,
+        exchange=exchange,
+        created_at=item.created_at,
+    )
+
+
+def remove_stock_from_watchlist_group(
+    db: Session,
+    user_id: int,
+    watchlist_id: int,
+    item_id: int,
+) -> dict:
+    item = (
+        db.query(WatchlistItem)
+        .filter(WatchlistItem.item_id == item_id, WatchlistItem.watchlist_id == watchlist_id)
+        .first()
+    )
+    if not item or item.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Watchlist stock item not found.",
+        )
+    ticker = item.ticker
+    db.delete(item)
+    db.commit()
+    return {"status": "success", "message": f"Removed '{ticker}' from watchlist."}
 

@@ -487,3 +487,41 @@ def test_research_workflow_persists_financial_statements(client, db_session, mon
     assert fin_content["ticker"] == "AAPL"
     assert "income_statement" in fin_content
     assert fin_content["income_statement"]["annual"]["raw_available"] is True
+
+
+def test_normalize_dividend_yield_fraction_contract():
+    from app.shared.services.stock_data_service import normalize_dividend_yield_fraction
+
+    assert normalize_dividend_yield_fraction(2.51) == 0.0251
+    assert normalize_dividend_yield_fraction(0.33) == 0.0033
+    assert normalize_dividend_yield_fraction(4.7) == 0.047
+    assert normalize_dividend_yield_fraction(0) == 0.0
+    assert normalize_dividend_yield_fraction(None) is None
+    assert normalize_dividend_yield_fraction(-1.2) is None
+    assert normalize_dividend_yield_fraction("invalid") is None
+
+
+def test_company_overview_dividend_yield_and_52w_fields(monkeypatch):
+    from app.shared.services.stock_data_service import get_company_overview
+
+    class MockTicker:
+        def __init__(self, ticker):
+            self.ticker = ticker
+            self.info = {
+                "longName": "Tata Steel Limited",
+                "exchange": "NSI",
+                "currency": "INR",
+                "regularMarketPrice": 159.96,
+                "previousClose": 159.96,
+                "fiftyTwoWeekHigh": 224.4,
+                "fiftyTwoWeekLow": 156.7,
+                "dividendYield": 2.51,
+                "marketCap": 1978907230208,
+            }
+
+    monkeypatch.setattr("app.shared.services.stock_data_service.yf.Ticker", MockTicker)
+    overview = get_company_overview("TATASTEEL.NS")
+    assert overview.dividend_yield == 0.0251
+    assert overview.fifty_two_week_high == 224.4
+    assert overview.fifty_two_week_low == 156.7
+    assert round(overview.dividend_yield * 100, 2) == 2.51

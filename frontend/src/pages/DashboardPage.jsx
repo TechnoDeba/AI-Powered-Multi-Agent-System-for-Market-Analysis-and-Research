@@ -103,6 +103,8 @@ export default function DashboardPage() {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState(null);
   const [selectedReportTaskId, setSelectedReportTaskId] = useState(null);
+  const [selectedArchiveTaskId, setSelectedArchiveTaskId] = useState(null);
+  const [archiveTriggerSeq, setArchiveTriggerSeq] = useState(0);
 
   // Watchlist state (Task 5)
   const [watchlist, setWatchlist] = useState([]);
@@ -121,11 +123,14 @@ export default function DashboardPage() {
       'overview',
       'watchlist',
       'history',
+      'ai-report',
       'market-data-collector',
       'dataset-validation-agent',
       'fundamental-analysis-agent',
       'technical-analysis-agent',
       'news-sentiment-agent',
+      'risk-analysis-agent',
+      'supervisor-agent',
     ]);
     return requested && allowed.has(requested) ? requested : 'overview';
   });
@@ -895,6 +900,13 @@ export default function DashboardPage() {
             historyError={historyError}
             fetchResearchHistory={fetchResearchHistory}
             onSelectReport={(taskId) => setSelectedReportTaskId(taskId)}
+            onGenerateAIReport={(taskId) => {
+              setSelectedArchiveTaskId(taskId);
+              setArchiveTriggerSeq((n) => n + 1);
+              setActiveWorkspace('ai-report');
+            }}
+            selectedArchiveTaskId={selectedArchiveTaskId}
+            archiveTriggerSeq={archiveTriggerSeq}
             user={user}
             market={market}
             setMarket={setMarket}

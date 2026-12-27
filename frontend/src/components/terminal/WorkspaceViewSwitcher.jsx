@@ -24,11 +24,13 @@ import {
   TrendingUp,
   Database,
   LayoutDashboard,
+  FileText,
 } from 'lucide-react';
 import TerminalOverviewWorkspace from './TerminalOverviewWorkspace';
 import AgentTeaserCard from './AgentTeaserCard';
 import WatchlistSection from '../watchlist/WatchlistSection';
 import ResearchHistorySection from '../research/ResearchHistorySection';
+import ResearchArchiveReportBuilder from '../research/ResearchArchiveReportBuilder';
 import FundamentalAnalysisView from '../../agents/fundamentalAnalysis/FundamentalAnalysisView';
 import FinancialStatementsView from '../../agents/fundamentalAnalysis/FinancialStatementsView';
 import DatasetValidationDashboard from '../../agents/datasetValidation/DatasetValidationDashboard';
@@ -78,6 +80,9 @@ export default function WorkspaceViewSwitcher({
   historyError = null,
   fetchResearchHistory = () => {},
   onSelectReport = () => {},
+  onGenerateAIReport = () => {},
+  selectedArchiveTaskId = null,
+  archiveTriggerSeq = 0,
   // User Data & Preferences
   user = {},
   market = 'NSE',
@@ -118,6 +123,7 @@ export default function WorkspaceViewSwitcher({
         historyError={historyError}
         fetchResearchHistory={fetchResearchHistory}
         onSelectReport={onSelectReport}
+        onGenerateAIReport={onGenerateAIReport}
         watchlist={watchlist}
         loadingWatchlist={loadingWatchlist}
         watchlistError={watchlistError}
@@ -242,7 +248,66 @@ export default function WorkspaceViewSwitcher({
           error={historyError}
           onRefresh={fetchResearchHistory}
           onSelectReport={onSelectReport}
+          onGenerateAIReport={onGenerateAIReport}
           userEmail={user.email}
+        />
+      </div>
+    );
+  }
+
+  if (activeWorkspace === 'ai-report') {
+    return (
+      <div className="space-y-6 max-w-6xl mx-auto py-2" data-testid="ai-generated-report-workspace">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-300/70">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onSelectWorkspace('overview')}
+              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/70 transition-colors"
+              title="Return to Terminal Overview"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl neu-inset text-blue-600">
+                <FileText className="h-4 w-4" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight">
+                  AI Generated Report
+                </h1>
+                <p className="text-xs text-slate-600">
+                  Module 8 • Select any completed Research Archive task, choose report type & sections, preview live, and export PDF or Markdown.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onSelectWorkspace('history')}
+              className="btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5"
+            >
+              <History className="h-3.5 w-3.5 text-blue-600" />
+              <span>Research Archive</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectWorkspace('overview')}
+              className="btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5 text-blue-600" />
+              <span>Terminal Overview</span>
+            </button>
+          </div>
+        </div>
+
+        <ResearchArchiveReportBuilder
+          externalTaskId={selectedArchiveTaskId}
+          externalTriggerSeq={archiveTriggerSeq}
+          researchHistory={researchHistory}
+          onNavigateToSupervisor={() => onSelectWorkspace('supervisor-agent')}
         />
       </div>
     );

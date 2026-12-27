@@ -48,3 +48,46 @@ class WatchlistResponse(BaseModel):
     count: int
     data: List[SavedStockResponse]
 
+
+class WatchlistGroupCreate(BaseModel):
+    """Schema for creating a named custom watchlist."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(..., min_length=1, max_length=80, examples=["Core India"])
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        clean = v.strip()
+        if not clean:
+            raise ValueError("Watchlist name cannot be empty.")
+        return clean
+
+
+class WatchlistItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    item_id: int
+    watchlist_id: int
+    ticker: str
+    company_name: Optional[str] = None
+    exchange: Optional[str] = None
+    created_at: datetime
+
+
+class WatchlistGroupResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    watchlist_id: int
+    user_id: int
+    name: str
+    created_at: datetime
+    items: List[WatchlistItemResponse] = Field(default_factory=list)
+
+
+class WatchlistGroupListResponse(BaseModel):
+    status: str = "success"
+    count: int
+    data: List[WatchlistGroupResponse]
+

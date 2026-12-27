@@ -153,7 +153,7 @@ export default function TechAndConversionSection({ onExplore }) {
           <div className="flex items-center gap-3">
             <SaiLogoMark className="h-7 w-7" />
             <span className="text-slate-200 font-semibold">SAI ANALYSIS</span>
-            <span>· Multi-Agent Stock Research Platform (Modules 1–5)</span>
+            <span>· Multi-Agent Stock Research Platform (Modules 1–8)</span>
           </div>
           <div className="flex items-center gap-5">
             <Link to="/login" className="hover:text-cyan-300 transition-colors">Sign In</Link>

@@ -28,6 +28,23 @@ from app.shared.services.validation_service import (
     validate_and_clean_market_data,
 )
 
+
+def normalize_dividend_yield_fraction(raw_value: Any) -> Optional[float]:
+    """
+    Normalizes yfinance's `dividendYield` (reported in percentage points, e.g.
+    2.51 for 2.51%, 0.33 for 0.33%) into a decimal fraction (0.0251, 0.0033)
+    matching StockOverviewResponse's single canonical unit contract.
+    """
+    if raw_value is None:
+        return None
+    try:
+        val = float(raw_value)
+    except (TypeError, ValueError):
+        return None
+    if val < 0:
+        return None
+    return round(val / 100.0, 6)
+
 PREDEFINED_UNIVERSE = [
     # NSE Equities (India)
     {"ticker": "INFY.NS", "company_name": "Infosys Limited", "exchange": "NSE", "market": "NSE", "sector": "Information Technology", "country": "India", "currency": "INR"},
@@ -307,9 +324,7 @@ def _get_company_overview_uncached(clean_ticker: str) -> StockOverviewResponse:
 
     volume = info.get("regularMarketVolume") or info.get("volume")
     avg_volume = info.get("averageVolume")
-    div_yield = info.get("dividendYield")
-    if div_yield:
-        div_yield = round(div_yield * 100, 2)
+    div_yield = normalize_dividend_yield_fraction(info.get("dividendYield"))
 
     return StockOverviewResponse(
         ticker=clean_ticker,

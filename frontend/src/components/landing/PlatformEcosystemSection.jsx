@@ -26,7 +26,7 @@ const LANDING_MODULES = [
     capabilities: [
       'Company overview KPI cards & market snapshots',
       'Global exchange stock search & keyboard autocomplete',
-      'Direct sidebar agent navigation across Modules 1–5',
+      'Direct sidebar agent navigation across Modules 1–8',
       'Interactive OHLCV price & volume chart with 1M–5Y windows',
     ],
     techDetail: 'React 19 workspace · JWT Session · PostgreSQL / SQLAlchemy Watchlists & Preferences',
@@ -285,7 +285,7 @@ export default function PlatformEcosystemSection() {
                 <div className="rounded-xl border border-white/[0.08] bg-[#060912]/90 p-4 space-y-3">
                   <div className="flex items-center justify-between text-[11px] font-mono">
                     <span className="text-cyan-300 uppercase tracking-wider">{activeMod.preview.subtitle}</span>
-                    <span className="text-slate-400">Modules 1–5</span>
+                    <span className="text-slate-400">Modules 1–8</span>
                   </div>
 
                   {/* Animated Signal Bars */}

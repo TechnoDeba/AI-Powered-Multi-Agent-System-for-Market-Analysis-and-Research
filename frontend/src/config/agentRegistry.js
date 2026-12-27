@@ -19,6 +19,8 @@ import FundamentalAnalysisView from '../agents/fundamentalAnalysis/FundamentalAn
 const MarketDataDashboard = lazy(() => import('../agents/marketData/MarketDataDashboard'));
 const TechnicalAnalysisDashboard = lazy(() => import('../agents/technicalAnalysis/TechnicalAnalysisDashboard'));
 const NewsSentimentDashboard = lazy(() => import('../agents/newsSentiment/NewsSentimentDashboard'));
+const RiskAnalysisDashboard = lazy(() => import('../agents/riskAnalysis/RiskAnalysisDashboard'));
+const SupervisorDashboard = lazy(() => import('../agents/supervisor/SupervisorDashboard'));
 
 // ── 1. Canonical Agent Categories ───────────────────────────────────────────
 export const AGENT_CATEGORIES = {
@@ -88,6 +90,13 @@ export const PLATFORM_WORKSPACES = {
     description: 'Historical research tasks, background agent telemetry logs, and comprehensive report viewer.',
     icon: 'History',
     displayOrder: 3,
+  },
+  'ai-report': {
+    id: 'ai-report',
+    name: 'AI Generated Report',
+    description: 'Customizable nine-section Module 8 equity research reports with live preview, charts, PDF and Markdown export.',
+    icon: 'FileText',
+    displayOrder: 4,
   },
 };
 
@@ -199,46 +208,46 @@ export const AGENT_REGISTRY = [
     component: NewsSentimentDashboard,
   },
 
-  // ── RISK INTELLIGENCE (Module 6 - Planned) ──
+  // ── RISK INTELLIGENCE (Module 6) ──
   {
     id: 'risk-analysis-agent',
     categoryId: 'RISK_INTELLIGENCE',
     name: 'Risk Analysis Agent',
     shortName: 'Risk Analysis',
-    description: 'Quantitative equity and portfolio risk assessment, downside volatility, Sharpe/Sortino ratios, and stress simulation.',
+    description: 'Quantitative equity risk assessment: volatility, VaR/CVaR, drawdown, aligned Beta, Sharpe/Sortino, stress testing, and rule-based risk scoring.',
     module: 'Module 6',
-    status: 'planned',
+    status: 'active',
     icon: 'ShieldAlert',
     capabilities: [
-      'Historical & Parametric Value at Risk (VaR 95% / 99%)',
-      'Beta Sensitivity against Benchmark Index (Nifty 50 / S&P 500)',
-      'Maximum Historical Drawdown & Downside Volatility Analysis',
-      'Macroeconomic Shock & Interest Rate Stress Testing',
+      'Historical & Parametric VaR / CVaR (95% & 99%)',
+      'Aligned Benchmark Beta Sensitivity & Rolling Correlation',
+      'Maximum Drawdown, Recovery & Sharpe/Sortino Ratios',
+      'Hypothetical Benchmark Stress Testing (-5%, -10%, -20%)',
     ],
     expectedInputs: ['ticker', 'historical_returns', 'benchmark_returns'],
-    expectedOutputs: ['var_metrics', 'beta_sensitivity', 'drawdown_profile', 'stress_test_matrix'],
-    component: null,
+    expectedOutputs: ['risk_score', 'var_and_cvar', 'beta_sensitivity', 'drawdown_profile', 'stress_test_matrix'],
+    component: RiskAnalysisDashboard,
   },
 
-  // ── ORCHESTRATION (Module 7 - Planned) ──
+  // ── ORCHESTRATION (Module 7) ──
   {
     id: 'supervisor-agent',
     categoryId: 'ORCHESTRATION',
     name: 'Supervisor Agent',
     shortName: 'Supervisor',
-    description: 'Autonomous multi-agent coordinator that manages task routing, handles conflicting agent signals, and generates master research summaries.',
+    description: 'Autonomous LangGraph multi-agent coordinator that plans research, runs Modules 1–6 in parallel, tracks retries, detects conflicts, and synthesizes unified reports.',
     module: 'Module 7',
-    status: 'planned',
+    status: 'active',
     icon: 'Cpu',
     capabilities: [
-      'Autonomous Multi-Agent Task Routing & Dependency Resolution',
-      'Cross-Domain Insight Synthesis & Conflict Arbitration',
-      'Executive Investment Thesis & Research Summary Generation',
-      'Multi-Agent System Telemetry & Pipeline Health Monitoring',
+      'Deterministic LangGraph Multi-Agent Planning & Parallel Execution',
+      'Bounded Transient Retry Routing & Explicit Unavailable Disclosures',
+      'Cross-Module Conflict Detection & Unified Report Synthesis',
+      'PostgreSQL Task Persistence & Executive PDF Export',
     ],
-    expectedInputs: ['ticker', 'user_research_query', 'agent_outputs_bundle'],
-    expectedOutputs: ['master_synthesis_report', 'agent_confidence_scores', 'consensus_signal'],
-    component: null,
+    expectedInputs: ['ticker', 'period', 'research_intent', 'selected_agents'],
+    expectedOutputs: ['research_plan', 'agent_statuses', 'conflicts', 'missing_information', 'final_report'],
+    component: SupervisorDashboard,
   },
 ];
 

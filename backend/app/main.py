@@ -17,6 +17,9 @@ from app.agents.dataset_validation.routes import router as dataset_router
 from app.agents.fundamental_analysis.routes import router as fundamental_router
 from app.agents.technical_analysis.routes import router as technical_router
 from app.agents.news_sentiment.routes import router as news_router
+from app.agents.risk_analysis.routes import router as risk_router
+from app.agents.supervisor.routes import router as supervisor_router
+from app.agents.research_report.routes import router as research_report_router
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -125,6 +128,9 @@ app.include_router(dataset_router, prefix="/api")
 app.include_router(fundamental_router, prefix="/api")
 app.include_router(technical_router, prefix="/api")
 app.include_router(news_router, prefix="/api")
+app.include_router(risk_router, prefix="/api")
+app.include_router(supervisor_router, prefix="/api")
+app.include_router(research_report_router, prefix="/api")
 
 
 # ── Diagnostics & Root Endpoints ─────────────────────────────────────────────

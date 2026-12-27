@@ -107,7 +107,7 @@ export default function WorkflowAndAgentMesh() {
               </p>
             </div>
             <div className="shrink-0 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-mono text-emerald-200">
-              Scope Active: Modules 1–5
+              Scope Active: Modules 1–8
             </div>
           </div>
 
