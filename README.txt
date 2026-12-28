@@ -228,6 +228,15 @@ What works now:
     (section 9b), and a smoke test for a running installation.
 Details: docs/sprints/module-10.md, docs/test-reports/module-10-test-report.md
 
+Live site: https://stock-research-analyst-mauve.vercel.app
+  - vercel.json runs the website and the API as two services of one Vercel
+    project; the database is PostgreSQL on Neon.
+  - Settings kept on Vercel: DATABASE_URL and DATABASE_URL_UNPOOLED (added by
+    Neon), JWT_SECRET_KEY, ENVIRONMENT=production, TRUST_PROXY=true,
+    CORS_ORIGINS and RESEARCH_IN_BACKGROUND=false.
+  - Publish a new version:  vercel deploy --prod   (also updates the tables)
+  - Check it afterwards:    python scripts/smoke_test.py <address> --research
+
 -------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
 -------------------------------------------------------------------------------
