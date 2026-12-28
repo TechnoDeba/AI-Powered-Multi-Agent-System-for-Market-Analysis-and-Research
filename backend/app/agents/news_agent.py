@@ -223,10 +223,28 @@ class NewsSentimentAgent(BaseAgent):
             # Secondary live Yahoo Finance news search if ticker.news is sparse
             if len(raw_news) < 3:
                 try:
-                    search_obj = yf.Search(f"{ticker} stock", news_count=10)
+                    base_sym = ticker.strip().upper().split(".")[0]
+                    comp_name = ""
+                    try:
+                        comp_name = (yf_ticker.info or {}).get("shortName", "").split()[0].lower()
+                    except Exception:
+                        comp_name = ""
+                    search_query = f"{comp_name} {base_sym} stock".strip() if comp_name else f"{base_sym} stock"
+                    search_obj = yf.Search(search_query, news_count=10)
                     extra_news = getattr(search_obj, "news", None) or []
-                    if extra_news:
-                        raw_news = list(raw_news) + list(extra_news)
+                    filtered_extra = []
+                    for en in extra_news:
+                        rel = [str(t).upper() for t in (en.get("relatedTickers") or [])]
+                        title_l = str(en.get("title") or "").lower()
+                        if (
+                            resolved.upper() in rel
+                            or base_sym in rel
+                            or base_sym.lower() in title_l
+                            or (comp_name and len(comp_name) > 2 and comp_name in title_l)
+                        ):
+                            filtered_extra.append(en)
+                    if filtered_extra:
+                        raw_news = list(raw_news) + filtered_extra
                         data_source = "Yahoo Finance News API & Search (yfinance)"
                 except Exception:
                     pass
