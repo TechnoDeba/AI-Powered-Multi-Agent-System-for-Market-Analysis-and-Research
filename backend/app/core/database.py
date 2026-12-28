@@ -18,7 +18,10 @@ def build_engine(database_url: str) -> Engine:
     if database_url.startswith("sqlite"):
         # FastAPI may use a session from a different thread than the one that created it.
         connect_args["check_same_thread"] = False
-    engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
+    else:
+        # Hosted databases often sit behind a connection pooler, which cannot keep prepared statements.
+        connect_args["prepare_threshold"] = None
+    engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True, pool_recycle=300)
 
     if database_url.startswith("sqlite"):
         # SQLite ignores foreign keys unless this is switched on per connection.

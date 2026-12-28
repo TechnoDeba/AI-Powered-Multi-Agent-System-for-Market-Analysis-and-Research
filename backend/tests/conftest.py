@@ -20,6 +20,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, build_engine, get_db, get_session_factory
+from app.core.rate_limit import ALL_LIMITERS
 from app.main import app
 from app.services.filings import get_filings_source
 from app.services.llm import get_language_model
@@ -84,6 +85,8 @@ def client(db_session, fake_market, fake_filings):
         finally:
             session.close()
 
+    for limiter in ALL_LIMITERS:
+        limiter.clear()
     market_service = MarketDataService(fake_market, cache_seconds=0)
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_session_factory] = lambda: TestingSession  # background work

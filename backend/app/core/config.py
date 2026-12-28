@@ -44,6 +44,14 @@ class Settings(BaseSettings):
     supervisor_max_attempts: int = Field(default=3, ge=1, le=5)
     supervisor_retry_seconds: float = Field(default=1.0, ge=0, le=30)
 
+    # Behind a reverse proxy (Caddy, Vercel) every request seems to come from the proxy. Set this
+    # to true there, and only there: anyone can write this header when no proxy replaces it.
+    trust_proxy: bool = False
+
+    # Where nothing may run after the reply is sent (serverless hosting), set this to false:
+    # the research then finishes first and the reply takes a few seconds longer.
+    research_in_background: bool = True
+
     # Report summary (Module 8). Optional: any service with a "chat completions" API.
     # Without these the summary is written by fixed rules.
     llm_base_url: str = ""
@@ -57,13 +65,26 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET_KEY must be at least 32 characters long")
         return value
 
+    @field_validator("database_url")
+    @classmethod
+    def use_the_installed_driver(cls, value: str) -> str:
+        """Hosting providers hand out postgres://...; SQLAlchemy needs the driver's name in it."""
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value.removeprefix(prefix)
+        return value
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     def assert_safe_for_production(self) -> None:
-        if self.environment == "production" and self.jwt_secret_key == INSECURE_DEFAULT_SECRET:
+        if self.environment != "production":
+            return
+        if self.jwt_secret_key == INSECURE_DEFAULT_SECRET:
             raise RuntimeError("Set a real JWT_SECRET_KEY before running in production")
+        if "*" in self.cors_origin_list:
+            raise RuntimeError("CORS_ORIGINS must name the allowed addresses in production, not '*'")
 
 
 @lru_cache

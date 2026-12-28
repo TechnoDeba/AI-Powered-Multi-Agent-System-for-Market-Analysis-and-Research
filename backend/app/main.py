@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.deps import DbSession
 from app.api.routes import agents, auth, research, stocks, users, watchlist
 from app.core.config import get_settings
+from app.core.middleware import RequestMiddleware
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -26,9 +27,10 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.8.0",
-        description="Modules 1-7: user workspace, market data, four analysis agents, the Supervisor and research reports.",
+        version="1.0.0",
+        description="Stock research with four analysis agents, a Supervisor and cited reports.",
     )
+    app.add_middleware(RequestMiddleware, https_only=settings.environment == "production")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

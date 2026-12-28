@@ -56,7 +56,12 @@ def start_research(
     settings = get_settings()
     supervisor = Supervisor(market_data, filings, settings.supervisor_max_attempts,
                             settings.supervisor_retry_seconds, report_writer)
-    background.add_task(research_service.run_research, session_factory, supervisor, task.task_id, resolved)
+    job = (session_factory, supervisor, task.task_id, resolved)
+    if settings.research_in_background:
+        background.add_task(research_service.run_research, *job)
+    else:
+        research_service.run_research(*job)
+        db.refresh(task)
     return research_service.task_detail(db, task)
 
 
