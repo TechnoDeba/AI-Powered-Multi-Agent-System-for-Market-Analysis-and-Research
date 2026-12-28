@@ -295,7 +295,7 @@ stock-research-analyst/
       hooks/               useApiData (loading data for a page), useTabInAddress
       pages/               AuthPage (login/register), WorkspacePage (dashboard),
                            StockPage, ResearchPage, HistoryPage
-      test/                52 automated frontend tests
+      test/                56 automated frontend tests
     public/favicon.svg
     Dockerfile, Caddyfile  production website with HTTPS
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
@@ -467,7 +467,7 @@ then gets the HTTPS certificate by itself.
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
   pytest         ->  399 passed
-  npm test       ->  Tests  52 passed (52)
+  npm test       ->  Tests  56 passed (56)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, the dashboard
                      with key figures, New research, Watchlist, Recent

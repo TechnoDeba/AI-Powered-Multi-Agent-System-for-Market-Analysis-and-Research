@@ -64,7 +64,9 @@ For serverless hosting, `RESEARCH_IN_BACKGROUND=false` finishes the research bef
 
 ## Final interface review
 
-- Verdict cards on every finished run (fundamentals, trend, news, risk score). A card opens the analysis behind it.
+- Rebuilt for someone who sees it for the first time: the dashboard asks one question ("Which company do you want to understand?") and starts with one click on a company name.
+- The four agents are introduced as four everyday questions, the same ones on every page: is the business healthy, which way is the price moving, what is in the news, how risky is it.
+- A finished run starts with one plain sentence and the four answers. A card opens the analysis behind it.
 - Links to every section of the report.
 - A progress bar with the elapsed time while the agents work.
 - Search with the keyboard: arrow keys, Enter, Escape. Tabs also follow the arrow keys.
