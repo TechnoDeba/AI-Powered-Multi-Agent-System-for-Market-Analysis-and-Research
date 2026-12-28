@@ -1,8 +1,6 @@
 import { useMemo } from 'react'
 
-import { api } from '../../api/client'
-import { useAuth } from '../../auth/AuthContext'
-import { useApiData } from '../../hooks/useApiData'
+import { useAnalysis } from '../../hooks/useAnalysis'
 import { formatLarge, formatNumber, formatPercent } from '../../utils/format'
 import Plot from '../charts/Plot'
 import { Alert, Card } from '../ui'
@@ -116,13 +114,10 @@ function PeerTable({ peers }) {
   )
 }
 
-export default function FundamentalPanel({ market, ticker }) {
-  const { token } = useAuth()
-  const { data: result, error, loading } = useApiData(`fundamental/${market}/${ticker}`, () =>
-    api.getFundamentalAnalysis(token, market, ticker),
-  )
+export default function FundamentalPanel({ market, ticker, taskId }) {
+  const { data: result, error, loading } = useAnalysis('fundamental', { market, ticker, taskId })
 
-  if (loading) return <p className="text-sm text-slate-500">Running the fundamental analysis agent…</p>
+  if (loading) return <p className="text-sm text-slate-500">{taskId ? 'Loading the saved analysis…' : 'Running the fundamental analysis agent…'}</p>
   if (error) return <Alert>{error}</Alert>
   if (result.status !== 'success') {
     return <Card title="Fundamental analysis"><Alert>{result.summary}</Alert></Card>

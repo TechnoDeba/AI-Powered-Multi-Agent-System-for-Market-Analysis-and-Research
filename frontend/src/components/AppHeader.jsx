@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 
 import { useAuth } from '../auth/AuthContext'
 import StockSearch from './StockSearch'
@@ -11,6 +11,14 @@ export default function AppHeader() {
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
         <Link to="/" className="font-semibold text-slate-900">Stock Research Analyst</Link>
+        <nav className="flex gap-1 text-sm" aria-label="Main">
+          {[['/', 'Dashboard'], ['/history', 'History']].map(([to, label]) => (
+            <NavLink key={to} to={to} end
+              className={({ isActive }) => `rounded-md px-2.5 py-1 ${isActive ? 'bg-indigo-50 font-medium text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
         <div className="order-3 w-full md:order-2 md:w-auto md:flex-1">
           <StockSearch />
         </div>

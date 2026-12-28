@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -10,6 +10,7 @@ import { Alert, Button, Card, fieldBaseClass } from './ui'
 export default function WatchlistCard() {
   const { token } = useAuth()
   const handleError = useApiErrorHandler()
+  const navigate = useNavigate()
 
   const [stocks, setStocks] = useState(null)
   const [ticker, setTicker] = useState('')
@@ -56,6 +57,19 @@ export default function WatchlistCard() {
     }
   }
 
+  // Market and ticker are exact; the period comes from the saved preferences.
+  async function handleResearch(stock) {
+    setError('')
+    setBusy(true)
+    try {
+      const task = await api.startResearch(token, { ticker: stock.ticker, market: stock.market })
+      navigate(`/research/${task.task_id}`)
+    } catch (err) {
+      setError(handleError(err))
+      setBusy(false)
+    }
+  }
+
   return (
     <Card
       title="Watchlist"
@@ -86,10 +100,16 @@ export default function WatchlistCard() {
                   className="font-medium text-indigo-700 hover:underline">{stock.ticker}</Link>
                 <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{stock.market}</span>
               </span>
-              <Button variant="danger" onClick={() => handleRemove(stock)}
-                aria-label={`Remove ${stock.ticker} (${stock.market})`}>
-                Remove
-              </Button>
+              <span className="flex gap-1">
+                <Button variant="secondary" disabled={busy} onClick={() => handleResearch(stock)}
+                  aria-label={`Research ${stock.ticker} (${stock.market})`}>
+                  Research
+                </Button>
+                <Button variant="danger" onClick={() => handleRemove(stock)}
+                  aria-label={`Remove ${stock.ticker} (${stock.market})`}>
+                  Remove
+                </Button>
+              </span>
             </li>
           ))}
         </ul>

@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react'
 
-import { api } from '../../api/client'
-import { useAuth } from '../../auth/AuthContext'
-import { useApiData } from '../../hooks/useApiData'
+import { useAnalysis } from '../../hooks/useAnalysis'
 import { changeClass, formatNumber, formatPercent, formatPrice } from '../../utils/format'
 import Plot from '../charts/Plot'
 import { Alert, Card } from '../ui'
@@ -67,14 +65,11 @@ function MacdChart({ chart }) {
   return <Plot data={data} layout={{}} height={220} label="MACD chart" />
 }
 
-export default function TechnicalPanel({ market, ticker, period }) {
-  const { token } = useAuth()
+export default function TechnicalPanel({ market, ticker, period, taskId }) {
   const [shown, setShown] = useState(['sma50', 'sma200'])
-  const { data: result, error, loading } = useApiData(`technical/${market}/${ticker}/${period}`, () =>
-    api.getTechnicalAnalysis(token, market, ticker, period),
-  )
+  const { data: result, error, loading } = useAnalysis('technical', { market, ticker, period, taskId })
 
-  if (loading) return <p className="text-sm text-slate-500">Running the technical analysis agent…</p>
+  if (loading) return <p className="text-sm text-slate-500">{taskId ? 'Loading the saved analysis…' : 'Running the technical analysis agent…'}</p>
   if (error) return <Alert>{error}</Alert>
   if (result.status !== 'success') return <Card title="Technical analysis"><Alert>{result.summary}</Alert></Card>
 

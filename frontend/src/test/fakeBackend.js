@@ -130,6 +130,15 @@ export function researchTask(status) {
   }
 }
 
+// One line of the research history.
+export function historyItem(id, ticker, extra = {}) {
+  return {
+    task_id: id, ticker, market: 'NSE', requested_period: '1Y', status: 'completed', created_at: '2026-12-23T10:00:00Z',
+    completed_at: '2026-12-23T10:00:05Z', company_name: `${ticker} Limited`, has_report: true, total_seconds: 2.1,
+    fundamental: 'strong', technical: 'downward', news: 'neutral', risk_level: 'moderate', risk_score: 43, ...extra,
+  }
+}
+
 function riskResult(market, ticker, period) {
   const metric = (key, label, value, unit = 'percent') => ({ key, label, value, unit, formula: `${key} formula`, explanation: `${label} explained.` })
   return {
@@ -287,7 +296,31 @@ export function installFakeBackend() {
       state.watchlist = state.watchlist.filter((s) => s.saved_stock_id !== id)
       return json(204, null)
     }
-    if (path === '/research/history') return json(200, { items: state.research, total: state.research.length, limit: 20, offset: 0 })
+    // ---- Module 9: dashboard and history ----
+    if (path === '/research/overview') {
+      const count = (...wanted) => state.research.filter((t) => wanted.includes(t.status)).length
+      return json(200, {
+        total: state.research.length, active: count('pending', 'running'), completed: count('completed'), partial: count('partial'),
+        failed: count('failed'), reports: state.research.filter((t) => t.has_report).length, stocks: new Set(state.research.map((t) => t.ticker)).size,
+      })
+    }
+    if (path === '/research/history') {
+      const params = new URL(url).searchParams
+      const [limit, offset] = [Number(params.get('limit')), Number(params.get('offset'))]
+      const found = state.research.filter((t) => t.ticker.includes((params.get('ticker') ?? '').toUpperCase())
+        && (!params.get('status') || t.status === params.get('status')) && (!params.get('with_report') || t.has_report))
+      const answer = json(200, { items: found.slice(offset, offset + limit), total: found.length, limit, offset })
+      state.afterHistory?.() // lets a test finish a run between two requests
+      return answer
+    }
+    const saved = path.match(/^\/research\/7\/agents\/(\w+)$/)
+    if (saved) {
+      state.requests.push({ kind: 'saved', agent: saved[1] })
+      return json(200, {
+        fundamental: () => fundamentalResult('NSE', 'INFY'), technical: () => technicalResult('NSE', 'INFY', '6M'),
+        news: () => newsResult('NSE', 'INFY'), risk: () => riskResult('NSE', 'INFY', '6M'),
+      }[saved[1]]())
+    }
 
     // ---- Module 7: research tasks ----
     if (path === '/research' && method === 'POST') {

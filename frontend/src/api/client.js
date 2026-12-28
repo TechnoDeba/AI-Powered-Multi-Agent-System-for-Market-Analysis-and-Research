@@ -74,8 +74,14 @@ export const api = {
   removeFromWatchlist: (token, savedStockId) =>
     request(`/watchlist/${savedStockId}`, { method: 'DELETE', token }),
 
-  getResearchHistory: (token, { limit = 20, offset = 0 } = {}) =>
-    request(`/research/history?limit=${limit}&offset=${offset}`, { token }),
+  getResearchHistory: (token, { limit = 20, offset = 0, ticker, status, withReport } = {}) => {
+    const params = new URLSearchParams({ limit, offset })
+    if (ticker) params.set('ticker', ticker)
+    if (status) params.set('status', status)
+    if (withReport) params.set('with_report', 'true')
+    return request(`/research/history?${params}`, { token })
+  },
+  getResearchOverview: (token) => request('/research/overview', { token }),
 
   // Module 2: stock search and market data
   searchStocks: (token, query, market) => {
@@ -103,6 +109,7 @@ export const api = {
   // Module 7: full research runs (body: { query } or { ticker, market, period, agents })
   startResearch: (token, body) => request('/research', { method: 'POST', token, json: body }),
   getResearchTask: (token, taskId) => request(`/research/${taskId}`, { token }),
+  getSavedAnalysis: (token, taskId, agent) => request(`/research/${taskId}/agents/${agent}`, { token }),
   deleteResearch: (token, taskId) => request(`/research/${taskId}`, { method: 'DELETE', token }),
 
   // Module 8: research reports (format: 'md' or 'pdf')

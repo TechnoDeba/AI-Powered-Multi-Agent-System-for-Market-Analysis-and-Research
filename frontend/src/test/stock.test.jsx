@@ -104,7 +104,7 @@ describe('Stock page (overview)', () => {
     installFakeBackend()
     renderAt('/stocks/NSE/NOSUCHCO')
     expect(await screen.findByRole('alert')).toHaveTextContent('No price data found for NOSUCHCO')
-    expect(screen.getByRole('link', { name: '← Back to workspace' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '← Back to the dashboard' })).toBeInTheDocument()
   })
 
   it('shows the fundamental analysis in its own tab', async () => {

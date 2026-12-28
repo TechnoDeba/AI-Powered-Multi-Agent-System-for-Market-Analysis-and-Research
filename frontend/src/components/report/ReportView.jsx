@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { api } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
-import { useApiErrorHandler } from '../../auth/useApiErrorHandler'
 import { useApiData } from '../../hooks/useApiData'
+import { useReportDownload } from '../../hooks/useReportDownload'
 import { formatDateTime } from '../../utils/format'
 import { KindBadge } from '../analysis/common'
 import Plot from '../charts/Plot'
@@ -83,28 +83,8 @@ function ReportSection({ section, report }) {
 
 export default function ReportView({ taskId }) {
   const { token } = useAuth()
-  const handleError = useApiErrorHandler()
   const { data: report, error, loading } = useApiData(`report/${taskId}`, () => api.getReport(token, taskId))
-  const [downloading, setDownloading] = useState('')
-  const [downloadError, setDownloadError] = useState('')
-
-  async function download(format) {
-    setDownloadError('')
-    setDownloading(format)
-    try {
-      const { blob, filename } = await api.downloadReport(token, taskId, format)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename ?? `research-report.${format}`
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (err) {
-      setDownloadError(handleError(err))
-    } finally {
-      setDownloading('')
-    }
-  }
+  const { download, busy, error: downloadError } = useReportDownload()
 
   if (loading) return <p className="text-sm text-slate-500">Loading the report…</p>
   if (error) return <Alert>{error}</Alert>
@@ -116,8 +96,8 @@ export default function ReportView({ taskId }) {
         <p className="leading-relaxed text-slate-800">{report.summary.text}</p>
         <p className="mt-2 text-xs text-slate-500">{report.summary.note}</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button onClick={() => download('pdf')} disabled={downloading !== ''}>{downloading === 'pdf' ? 'Preparing…' : 'Download PDF'}</Button>
-          <Button variant="secondary" onClick={() => download('md')} disabled={downloading !== ''}>Download Markdown</Button>
+          <Button onClick={() => download(taskId, 'pdf')} disabled={busy !== ''}>{busy.endsWith('/pdf') ? 'Preparing…' : 'Download PDF'}</Button>
+          <Button variant="secondary" onClick={() => download(taskId, 'md')} disabled={busy !== ''}>Download Markdown</Button>
           <span className="text-xs text-slate-500">
             {quality.sections_complete} of {quality.sections_required} sections · {report.sources.length} sources ·{' '}
             {quality.statements_cited} of {quality.statements_to_cite} facts and calculations cited

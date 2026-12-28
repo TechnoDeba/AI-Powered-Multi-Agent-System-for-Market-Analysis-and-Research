@@ -4,6 +4,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApiErrorHandler } from '../auth/useApiErrorHandler'
+import FundamentalPanel from '../components/analysis/FundamentalPanel'
+import NewsPanel from '../components/analysis/NewsPanel'
+import RiskPanel from '../components/analysis/RiskPanel'
+import TechnicalPanel from '../components/analysis/TechnicalPanel'
 import AppHeader from '../components/AppHeader'
 import ReportView from '../components/report/ReportView'
 import ProgressCard from '../components/research/ProgressCard'
@@ -11,6 +15,23 @@ import { TASK_STATUS } from '../components/research/status'
 import { Alert, Button, Card } from '../components/ui'
 import { isActive, useResearchTask } from '../hooks/useResearchTask'
 import { formatDateTime } from '../utils/format'
+
+const PANELS = {
+  fundamental: { label: 'Fundamentals', Panel: FundamentalPanel },
+  technical: { label: 'Technical', Panel: TechnicalPanel },
+  news: { label: 'News', Panel: NewsPanel },
+  risk: { label: 'Risk', Panel: RiskPanel },
+}
+
+// What can be shown for a finished run: the report, each analysis that was saved, and how it ran.
+function tabsFor(task) {
+  const saved = Object.keys(PANELS).filter((agent) => task.agents.some((run) => run.agent === agent && run.status !== 'failed'))
+  return [
+    ...(task.has_report ? [{ key: 'report', label: 'Report' }] : []),
+    ...saved.map((agent) => ({ key: agent, label: PANELS[agent].label })),
+    { key: 'progress', label: 'How it ran' },
+  ]
+}
 
 export default function ResearchPage() {
   const { taskId } = useParams()
@@ -20,6 +41,7 @@ export default function ResearchPage() {
   const { task, error } = useResearchTask(token, taskId)
   const [actionError, setActionError] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const [chosenTab, setChosenTab] = useState(null)
 
   async function runAgain() {
     setActionError('')
@@ -45,12 +67,16 @@ export default function ResearchPage() {
 
   const status = task && TASK_STATUS[task.status]
   const conflicts = task?.trace?.conflicts ?? []
+  const tabs = task && !isActive(task) ? tabsFor(task) : []
+  // The report comes first. Without one, the progress explains why.
+  const tab = tabs.find((t) => t.key === chosenTab)?.key ?? (task?.has_report ? 'report' : 'progress')
+  const Panel = PANELS[tab]?.Panel
 
   return (
     <div className="min-h-screen">
       <AppHeader />
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-        <Link to="/" className="text-sm text-indigo-600 hover:underline">← Workspace</Link>
+        <Link to="/" className="text-sm text-indigo-600 hover:underline">← Dashboard</Link>
         <Alert>{error || actionError}</Alert>
         {!task && !error && <p className="text-sm text-slate-500">Loading research…</p>}
 
@@ -84,11 +110,26 @@ export default function ResearchPage() {
               <p className="text-sm text-slate-600">{task.trace.request.notes.join(' ')}</p>
             )}
 
-            {/* While it runs, the progress is what matters; afterwards the report comes first. */}
-            {!task.has_report && <ProgressCard task={task} />}
-            {task.has_report && <ReportView taskId={task.task_id} />}
-            {task.has_report && <ProgressCard task={task} />}
-            {!task.has_report && !isActive(task) && (
+            {tabs.length > 0 && (
+              <div role="tablist" aria-label="Research results" className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 text-sm">
+                {tabs.map((t) => (
+                  <button key={t.key} role="tab" type="button" aria-selected={tab === t.key} onClick={() => setChosenTab(t.key)}
+                    className={`rounded-md px-4 py-1.5 ${tab === t.key ? 'bg-white font-medium shadow-sm' : 'text-slate-600'}`}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {tab === 'report' && <ReportView taskId={task.task_id} />}
+            {tab === 'progress' && <ProgressCard task={task} />}
+            {Panel && (
+              <>
+                <p className="text-sm text-slate-500">Saved with this run on {formatDateTime(task.completed_at)}. The numbers do not change afterwards.</p>
+                <Panel market={task.market} ticker={task.ticker} period={task.requested_period} taskId={task.task_id} />
+              </>
+            )}
+            {tab === 'progress' && !task.has_report && !isActive(task) && (
               <p className="text-sm text-slate-600">
                 {task.status === 'failed' ? 'There is no report, because no analysis succeeded. ' : 'This run has no report. '}
                 Use "Run again" to try once more.

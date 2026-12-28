@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react'
 
-import { api } from '../../api/client'
-import { useAuth } from '../../auth/AuthContext'
-import { useApiData } from '../../hooks/useApiData'
+import { useAnalysis } from '../../hooks/useAnalysis'
 import { formatDateTime, formatNumber } from '../../utils/format'
 import Plot from '../charts/Plot'
 import { Alert, Card } from '../ui'
@@ -106,14 +104,11 @@ function Article({ article }) {
   )
 }
 
-export default function NewsPanel({ market, ticker }) {
-  const { token } = useAuth()
+export default function NewsPanel({ market, ticker, taskId }) {
   const [filter, setFilter] = useState('all')
-  const { data: result, error, loading } = useApiData(`news/${market}/${ticker}`, () =>
-    api.getNewsAnalysis(token, market, ticker),
-  )
+  const { data: result, error, loading } = useAnalysis('news', { market, ticker, taskId })
 
-  if (loading) return <p className="text-sm text-slate-500">Running the news and sentiment agent…</p>
+  if (loading) return <p className="text-sm text-slate-500">{taskId ? 'Loading the saved analysis…' : 'Running the news and sentiment agent…'}</p>
   if (error) return <Alert>{error}</Alert>
   if (result.status !== 'success') {
     return (

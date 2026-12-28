@@ -90,7 +90,7 @@ export default function StockPage() {
         <AppHeader />
         <main className="mx-auto max-w-6xl px-4 py-8">
           <Alert>{error}</Alert>
-          <Link to="/" className="mt-4 inline-block text-sm text-indigo-600 hover:underline">← Back to workspace</Link>
+          <Link to="/" className="mt-4 inline-block text-sm text-indigo-600 hover:underline">← Back to the dashboard</Link>
         </main>
       </div>
     )
@@ -100,7 +100,10 @@ export default function StockPage() {
     <div className="min-h-screen">
       <AppHeader />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        <Link to="/" className="text-sm text-indigo-600 hover:underline">← Workspace</Link>
+        <p className="flex justify-between text-sm text-indigo-600">
+          <Link to="/" className="hover:underline">← Dashboard</Link>
+          <Link to={`/history?q=${encodeURIComponent(ticker)}`} className="hover:underline">Earlier research on {ticker} →</Link>
+        </p>
 
         {/* Title row */}
         <section className="flex flex-wrap items-end justify-between gap-4">

@@ -1,8 +1,6 @@
 import { useMemo } from 'react'
 
-import { api } from '../../api/client'
-import { useAuth } from '../../auth/AuthContext'
-import { useApiData } from '../../hooks/useApiData'
+import { useAnalysis } from '../../hooks/useAnalysis'
 import { changeClass, formatNumber, formatPercent, formatPrice } from '../../utils/format'
 import Plot from '../charts/Plot'
 import { Alert, Card } from '../ui'
@@ -84,13 +82,10 @@ function ReturnsHistogram({ returns, varValue }) {
   return <Plot data={data} layout={layout} height={300} label="Daily returns histogram" />
 }
 
-export default function RiskPanel({ market, ticker, period }) {
-  const { token } = useAuth()
-  const { data: result, error, loading } = useApiData(`risk/${market}/${ticker}/${period}`, () =>
-    api.getRiskAnalysis(token, market, ticker, period),
-  )
+export default function RiskPanel({ market, ticker, period, taskId }) {
+  const { data: result, error, loading } = useAnalysis('risk', { market, ticker, period, taskId })
 
-  if (loading) return <p className="text-sm text-slate-500">Running the risk agent (it also runs the fundamental, technical and news agents)…</p>
+  if (loading) return <p className="text-sm text-slate-500">{taskId ? 'Loading the saved analysis…' : 'Running the risk agent (it also runs the fundamental, technical and news agents)…'}</p>
   if (error) return <Alert>{error}</Alert>
   if (result.status !== 'success') {
     return (
