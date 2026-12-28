@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Research } from '../api'
 import { Button, Card } from './ui'
 
@@ -68,8 +68,10 @@ function Track({ step, selected, onSelect, detailed }) {
   return (
     <button
       type="button"
+      id={`timeline-step-${step.step}`}
       onClick={onSelect}
-      className={`block w-full rounded-lg border px-3 py-2 text-left transition ${selected ? 'border-orange-500/60 bg-white/[0.03]' : 'border-white/[0.07] hover:border-white/10'}`}
+      aria-expanded={selected}
+      className={`block w-full scroll-mt-36 rounded-lg border px-3 py-2 text-left transition ${selected ? 'border-orange-500/60 bg-white/[0.03]' : 'border-white/[0.07] hover:border-white/10'}`}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="w-44 shrink-0">
@@ -177,29 +179,14 @@ function Detail({ step, canRetry, onRetry, busy }) {
   )
 }
 
-export default function SupervisorTimeline({ taskId, running, detailed, onChange }) {
-  const [data, setData] = useState(null)
+// `data` comes from useTaskSteps (the page's single polling loop, shared with the agent map); `open` / `onOpen` say which step's
+// details are shown, so a click on the agent map can open a step here.
+export default function SupervisorTimeline({ taskId, data, reload, running, detailed, onChange, open, onOpen, embedded = false }) {
   const [error, setError] = useState('')
-  const [open, setOpen] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [tick, setTick] = useState(0)
+  const setOpen = (s) => onOpen?.(s)
 
-  useEffect(() => {
-    let stop = false
-    const load = () =>
-      Research.steps(taskId)
-        .then((d) => !stop && setData(d))
-        .catch((e) => !stop && setError(e.message))
-    load()
-    if (!running) return () => { stop = true }
-    const t = setInterval(load, 1500)
-    return () => {
-      stop = true
-      clearInterval(t)
-    }
-  }, [taskId, running, tick])
-
-  if (error && !data) return null
+  if (!data || !data.steps.length) return null
   if (!data || !data.steps.length) return null
   const sel = data.steps.find((s) => s.step === open)
   const run = data.steps.filter((s) => s.status !== 'not_needed')
@@ -209,7 +196,7 @@ export default function SupervisorTimeline({ taskId, running, detailed, onChange
     setError('')
     try {
       await Research.retryStep(taskId, step)
-      setTick((n) => n + 1)
+      reload?.()
       onChange?.()
     } catch (e) {
       setError(e.message)
@@ -219,8 +206,9 @@ export default function SupervisorTimeline({ taskId, running, detailed, onChange
   }
   const canRetry = (s) => !running && ['failed', 'unavailable'].includes(s.status) && s.step !== 'market_data' && s.attempts > 0
   const gate = data.report_note
+  const Wrap = embedded ? 'div' : Card
   return (
-    <Card title="Supervisor: research process">
+    <Wrap {...(embedded ? {} : { title: 'Supervisor: research process' })}>
       {data.request?.text && (
         <p className="mb-2 text-sm text-beige-200">
           <span className="text-beige-500">Request:</span> “{data.request.text}”
@@ -276,6 +264,6 @@ export default function SupervisorTimeline({ taskId, running, detailed, onChange
           ))}
         </ul>
       )}
-    </Card>
+    </Wrap>
   )
 }

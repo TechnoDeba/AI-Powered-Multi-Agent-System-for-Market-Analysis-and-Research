@@ -41,6 +41,17 @@ class ContentBlock(BaseModel):
     refs: list[int] = Field(default=[], exclude=True)  # source references (1-based pool positions), resolved by attach_citations
 
 
+class SectionAuthor(BaseModel):
+    """Who prepared a section: the agent of the plan step whose output the section is built from (or the Supervisor)."""
+
+    agent: str  # registry agent name: market_data, risk_analysis, ..., or "supervisor"
+    name: str  # display name, e.g. "Risk analysis agent"
+    role_name: str  # e.g. "The risk officer"
+    step: str | None = None  # the plan step that produced the content
+    ran: bool = True  # False = the agent was not run for this request (or did not finish)
+    note: str | None = None  # "not run for this request" | "did not finish" | "compiled from all agents"
+
+
 class ReportSection(BaseModel):
     id: str
     title: str
@@ -48,6 +59,9 @@ class ReportSection(BaseModel):
     role: str = "requested"  # always | requested | supporting | not_needed
     reason: str | None = None  # why it is not requested / unavailable, or a note for a supporting section
     blocks: list[ContentBlock] = []
+    author_agent: str = ""  # the main author's agent name (filled in by the agent's label_content node)
+    author_name: str = ""  # e.g. "Risk analysis agent + Supervisor"
+    authors: list[SectionAuthor] = []
 
 
 class KeyFinding(BaseModel):

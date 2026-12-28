@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AGENT_ORDER, AGENTS } from '../agents'
+import { useAuth } from '../auth'
 
 // Adds the "in" class once the element scrolls into view (CSS handles the transition).
 function Reveal({ as: Tag = 'div', delay = 0, className = '', children, ...rest }) {
@@ -92,6 +94,7 @@ function Logo() {
 }
 
 function Navbar() {
+  const { user } = useAuth()
   const link = `rounded-full px-3 py-1.5 text-sm text-mute transition hover:text-jet ${focus}`
   return (
     <header className="sticky top-0 z-30 border-b border-black/5 bg-white/80 backdrop-blur">
@@ -99,16 +102,24 @@ function Navbar() {
         <Logo />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Sections">
           <a href="#features" className={link}>Features</a>
-          <a href="#how" className={link}>How it works</a>
+          <a href="#agents" className={link}>Meet the agents</a>
           <a href="#models" className={link}>Models</a>
         </nav>
         <div className="flex items-center gap-2">
-          <Link to="/login" className="glass glass-outline rounded-full px-4 py-2 text-sm font-medium">
-            Sign in
-          </Link>
-          <Link to="/register" className="glass glass-jet rounded-full px-4 py-2 text-sm">
-            Get started
-          </Link>
+          {user ? (
+            <Link to="/" className="glass glass-jet rounded-full px-4 py-2 text-sm">
+              Open the app
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="glass glass-outline rounded-full px-4 py-2 text-sm font-medium">
+                Sign in
+              </Link>
+              <Link to="/register" className="glass glass-jet rounded-full px-4 py-2 text-sm">
+                Get started
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>
@@ -223,53 +234,52 @@ function Hero() {
   )
 }
 
-const AGENTS = [
-  { name: 'Market Data', text: 'Prices, company profiles and data-quality checks.', state: 'Active' },
-  { name: 'Fundamental Analysis', text: 'Financial ratios plus a bankruptcy-risk model.', state: 'Active', highlight: true },
-  { name: 'Technical Analysis', text: 'RSI, MACD, moving averages and a trend model.', state: 'Active' },
-  { name: 'News & Sentiment', text: 'Yahoo Finance headlines and press releases, tagged by event and tone, with links and dates.', state: 'Active' },
-  { name: 'Risk', text: 'Volatility, drawdown, scenarios and a check for agents that disagree.', state: 'Active', highlight: true },
-  { name: 'Supervisor', text: 'Understands your request, plans the steps, assigns them to the agents, validates each result, retries temporary failures and writes the report only when the required analyses are done.', state: 'Active' },
-]
+// "Meet the agents": the same names and role names as the agent map and the report's "by ..." badges (src/agents.js).
+// Risk and Fundamental keep the highlighted lime cards. No sample outputs here: each card links to the real page in the app.
+const HIGHLIGHT = ['fundamental_analysis', 'risk_analysis']
+const FLOW = ['Your request', 'Supervisor', 'Agents', 'Report']
 
-const FLOW = ['Your request', 'Plan', 'Agents', 'Validate / retry', 'Report']
+// signed in: straight to the page; signed out: sign in first, then come back to it (?next= only ever holds an internal path)
+const seeLink = (user, path) => (user ? path : `/login?next=${encodeURIComponent(path)}`)
 
-function HowItWorks() {
+function MeetTheAgents() {
+  const { user } = useAuth()
   return (
-    <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:py-28">
+    <section id="agents" aria-labelledby="agents-title" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:py-28">
+      <span id="how" className="block scroll-mt-20" aria-hidden />
       <Reveal>
-        <h2 className="text-3xl font-bold tracking-tight text-jet sm:text-5xl">How it works</h2>
-        <p className="mt-3 max-w-xl text-mute">Each agent owns one part of the analysis. Together they write the report.</p>
+        <h2 id="agents-title" className="text-3xl font-bold tracking-tight text-jet sm:text-5xl">Meet the agents</h2>
+        <p className="mt-3 max-w-xl text-mute">Each agent owns one part of the analysis. The Supervisor runs the team, and together they write one cited report.</p>
       </Reveal>
-      <div className="mt-6 flex flex-wrap items-center gap-2 text-sm font-semibold text-jet">
+      <ol className="mt-6 flex flex-wrap items-center gap-2 text-sm font-semibold text-jet" aria-label="How a request flows">
         {FLOW.map((f, i) => (
-          <span key={f} className="flex items-center gap-2">
-            <span className="rounded-full bg-lime px-4 py-1.5">{f}</span>
-            {i < FLOW.length - 1 && <span className="text-jet/40">→</span>}
-          </span>
+          <li key={f} className="flex items-center gap-2">
+            <span className={`rounded-full px-4 py-1.5 ${f === 'Agents' ? 'bg-jet text-lime' : 'bg-lime'}`}>{f}</span>
+            {i < FLOW.length - 1 && <span className="text-jet/40" aria-hidden>→</span>}
+          </li>
         ))}
-      </div>
-      <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {AGENTS.map((a, i) => {
-          const soon = a.state === 'Coming soon'
+      </ol>
+      <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {AGENT_ORDER.map((key, i) => {
+          const a = AGENTS[key]
+          const Icon = a.icon
+          const hi = HIGHLIGHT.includes(key)
           return (
-            <Reveal
-              key={a.name}
-              delay={i * 80}
-              className={`rounded-[1.75rem] p-6 sm:p-7 ${a.highlight ? 'bg-lime text-jet' : soon ? 'border border-dashed border-black/15 bg-white text-jet/60' : 'bg-paper text-jet'}`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-jet/50">0{i + 1}</span>
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${a.highlight ? 'bg-jet text-white' : soon ? 'bg-black/5 text-mute' : 'bg-jet text-lime'}`}>
-                  {a.state}
-                </span>
+            <Reveal as="li" key={key} delay={(i % 4) * 80} className={`flex flex-col rounded-[1.75rem] p-6 ${hi ? 'bg-lime text-jet' : 'bg-paper text-jet'}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`grid h-10 w-10 place-items-center rounded-2xl ${hi ? 'bg-jet text-lime' : 'bg-white text-jet'}`}><Icon size={18} aria-hidden /></span>
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${hi ? 'bg-jet text-white' : 'bg-jet text-lime'}`}>{a.role}</span>
               </div>
-              <h3 className="mt-8 text-xl font-semibold">{a.name}</h3>
-              <p className={`mt-2 text-sm ${a.highlight ? 'text-jet/80' : 'text-mute'}`}>{a.text}</p>
+              <h3 className="mt-6 text-lg font-semibold leading-snug">{a.name}</h3>
+              <p className={`mt-2 flex-1 text-sm ${hi ? 'text-jet/80' : 'text-mute'}`}>{a.does}</p>
+              <Link to={seeLink(user, a.see)} className={`mt-5 inline-flex items-center gap-1 self-start rounded-full text-sm font-semibold underline-offset-4 hover:underline ${focus}`}>
+                See it in action <span aria-hidden>→</span>
+                <span className="sr-only"> - {a.name}{user ? '' : ' (sign in first)'}</span>
+              </Link>
             </Reveal>
           )
         })}
-      </div>
+      </ul>
     </section>
   )
 }
@@ -277,7 +287,7 @@ function HowItWorks() {
 const STATS = [
   { to: 94.3, decimals: 1, suffix: '%', label: 'Trend model', text: 'Test accuracy on prices it never saw during training.' },
   { to: 96, decimals: 1, suffix: '%', label: 'Financial-stability model', text: 'Test accuracy at flagging weak balance sheets.' },
-  { to: 360, label: 'Automated tests', text: 'Backend checks run on every change.' },
+  { to: 366, label: 'Automated tests', text: 'Backend checks run on every change.' },
   { to: 100, suffix: '%', label: 'Sourced numbers', text: 'Every figure in a report links back to its source.' },
 ]
 
@@ -501,7 +511,7 @@ export default function Landing() {
       <Navbar />
       <main>
         <Hero />
-        <HowItWorks />
+        <MeetTheAgents />
         <Validated />
         <Features />
         <BuiltWith />

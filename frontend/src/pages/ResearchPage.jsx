@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Research, Watchlist } from '../api'
 import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
-import { ArrowLeft, BarChart3, BookmarkCheck, BookmarkPlus, ClipboardList, FileCode2, FileDown, FileText, Sheet, Trash2 } from 'lucide-react'
+import { ArrowLeft, BarChart3, BookmarkCheck, BookmarkPlus, ClipboardList, FileCode2, FileDown, FileText, ListOrdered, Network, Sheet, Trash2 } from 'lucide-react'
+import AgentMap from '../components/AgentMap'
 import ReportView, { ReportSummary, sectionAnchor } from '../components/ReportView'
+import useTaskSteps from '../hooks/useTaskSteps'
 import Tabs, { TabPanel } from '../components/Tabs'
 import { Badge, ReportBadge, RiskBadge, RouteChip, StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
@@ -45,6 +47,16 @@ const METRIC_ROWS = [
   ['Free cash flow', 'free_cash_flow', big],
 ]
 
+const SUP_VIEW_KEY = 'stockit.supervisorView'
+function storedSupervisorView() {
+  try {
+    const v = localStorage.getItem(SUP_VIEW_KEY)
+    return v === 'map' || v === 'timeline' ? v : null
+  } catch {
+    return null
+  }
+}
+
 export default function ResearchPage() {
   const { id } = useParams()
   return <ResearchView id={id} />
@@ -59,7 +71,14 @@ function ResearchView({ id }) {
   const [saved, setSaved] = useState(null) // this stock's watchlist entry, if any
 
   const load = useCallback(() => Research.get(id).then(setTask).catch((e) => setError(e.message)), [id])
-  const [plan, setPlan] = useState(null) // the routing: scope, and each step's role (requested | supporting | not_needed | always)
+  const isRunning = ['Pending', 'Processing'].includes(task?.status)
+  // the routing and each step's live status: one polling loop shared by the agent map, the timeline and the chips below
+  const { data: plan, reload: reloadSteps } = useTaskSteps(id, isRunning)
+  const [supChoice, setSupChoice] = useState(storedSupervisorView) // 'map' | 'timeline' | null (not chosen yet)
+  const [supDefault, setSupDefault] = useState(null) // fixed when the task first loads, so the map does not vanish when the task finishes
+  const [openStep, setOpenStep] = useState(null) // the step opened in the timeline
+  const [mapStep, setMapStep] = useState(null) // the node selected on the agent map
+  const [highlight, setHighlight] = useState(null) // { agent, at }: a report "by ..." badge points at this agent's node
 
   useEffect(() => {
     load()
@@ -71,16 +90,24 @@ function ResearchView({ id }) {
     return () => clearInterval(t)
   }, [task, load])
 
+  const loadedStatus = task?.status
   useEffect(() => {
-    Research.steps(id).then(setPlan).catch(() => {})
-  }, [id, task?.status])
+    if (loadedStatus && !supDefault) setSupDefault(['Pending', 'Processing'].includes(loadedStatus) || window.location.hash === '#agent-map' ? 'map' : 'timeline')
+  }, [loadedStatus, supDefault])
+
+  useEffect(() => {
+    if (!highlight) return undefined
+    const t = setTimeout(() => setHighlight(null), 4000)
+    return () => clearTimeout(t)
+  }, [highlight])
 
   // links with a #section anchor open a section of the report (#risk-drawdown, #supervisor-timeline, ...)
+  const planLoaded = !!plan
   useEffect(() => {
     if (!task || !window.location.hash) return
     const el = document.getElementById(window.location.hash.slice(1))
     if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
-  }, [task?.task_id, task?.status])
+  }, [task?.task_id, task?.status, planLoaded])
 
   const taskTicker = task?.ticker
   const taskMarket = task?.market
@@ -173,6 +200,33 @@ function ResearchView({ id }) {
   )
   const supportingShown = [['technical', technicalResult], ['fundamental', fundamentalResult], ['news', newsResult]].some(([k, r]) => supporting(k) && r)
 
+  // "Agent map | Timeline": the map is the default for a task that is running when the page opens (or when a link asks for
+  // #agent-map) and stays on when it finishes; a choice made with the toggle is remembered
+  const supView = supChoice || supDefault || (running ? 'map' : 'timeline')
+  const chooseSupView = (v) => {
+    setSupChoice(v)
+    try {
+      localStorage.setItem(SUP_VIEW_KEY, v)
+    } catch {
+      /* storage unavailable (private mode): the choice lasts for this page only */
+    }
+  }
+  const scrollToId = (elId) => setTimeout(() => document.getElementById(elId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
+  const showInTimeline = (step) => {
+    setSupChoice('timeline')
+    setOpenStep(step)
+    scrollToId(`timeline-step-${step}`)
+  }
+  const jumpToSection = (section) => {
+    if (view !== 'report') setView('report')
+    scrollToId(sectionAnchor(section))
+  }
+  const showAuthor = (agent) => {
+    setSupChoice('map')
+    setHighlight({ agent, at: Date.now() })
+  }
+  const reportSections = report ? ['summary', ...report.sections.map((s) => s.id), 'sources'] : []
+
   const reportStatus = plan?.report_status
   const reportToc = report ? [
     [sectionAnchor('summary'), 'Summary', true],
@@ -233,10 +287,36 @@ function ResearchView({ id }) {
       </div>
 
       <Alert>{error}</Alert>
-      <div id="supervisor-timeline" className="scroll-mt-32"><SupervisorTimeline taskId={task.task_id} running={running} detailed={detailed} onChange={load} /></div>
+      <div id="supervisor-timeline" className="scroll-mt-32">
+        <Card
+          title="Supervisor: research process"
+          actions={
+            <div className="inline-flex rounded-lg border border-white/10 bg-white/[0.02] p-0.5 text-xs" role="group" aria-label="Show the research process as">
+              {[['map', 'Agent map', Network], ['timeline', 'Timeline', ListOrdered]].map(([v, text, Icon]) => (
+                <button key={v} type="button" aria-pressed={supView === v} onClick={() => chooseSupView(v)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${supView === v ? 'bg-orange-500 text-ink-950' : 'text-beige-300 hover:text-beige-50'}`}>
+                  <Icon size={13} aria-hidden /> {text}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          {!plan ? (
+            <Spinner />
+          ) : supView === 'map' ? (
+            <div id="agent-map" className="scroll-mt-36">
+              {plan.request?.text && <p className="mb-2 text-sm text-beige-200"><span className="text-beige-500">Request:</span> “{plan.request.text}”</p>}
+              {plan.scope && <p className="mb-3 flex flex-wrap items-center gap-2 text-xs text-beige-400"><RouteChip mode={plan.mode} scope={plan.scope} />{plan.plan_note}</p>}
+              <AgentMap data={plan} selected={mapStep} onSelect={setMapStep} highlight={highlight} onShowTimeline={showInTimeline} onJump={jumpToSection} reportSections={reportSections} />
+            </div>
+          ) : (
+            <SupervisorTimeline embedded taskId={task.task_id} data={plan} reload={reloadSteps} running={running} detailed={detailed} onChange={load} open={openStep} onOpen={setOpenStep} />
+          )}
+        </Card>
+      </div>
       {task.error_message && <Alert kind={task.status === 'Failed' ? 'error' : 'warning'}>{task.error_message}</Alert>}
 
-      {report ? <ReportSummary report={report} /> : <ExecutiveSummary id="summary" plan={plan} reportStatus={reportStatus} running={running} marketData={marketData} t={t} f={f} news={news} risk={risk} cmp={cmp} roleOf={roleOf} comparing={comparing} />}
+      {report ? <ReportSummary report={report} onAuthor={showAuthor} /> : <ExecutiveSummary id="summary" plan={plan} reportStatus={reportStatus} running={running} marketData={marketData} t={t} f={f} news={news} risk={risk} cmp={cmp} roleOf={roleOf} comparing={comparing} />}
 
       {report && (
         <Tabs idBase="report-view" value={view} onChange={setView} tabs={[
@@ -244,7 +324,7 @@ function ResearchView({ id }) {
           { id: 'details', label: 'Charts and details', icon: BarChart3 },
         ]} />
       )}
-      {report && <TabPanel idBase="report-view" id="report" value={view}><ReportView report={report} /></TabPanel>}
+      {report && <TabPanel idBase="report-view" id="report" value={view}><ReportView report={report} onAuthor={showAuthor} /></TabPanel>}
       {view === 'details' && <>
 
       {cmp && (

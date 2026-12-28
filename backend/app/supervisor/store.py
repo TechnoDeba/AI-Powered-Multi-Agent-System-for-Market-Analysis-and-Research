@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models import ResearchRequest, ResearchTask, TaskStep
 from app.supervisor.types import ParsedRequest, ResearchPlan
 
@@ -53,4 +54,5 @@ def steps_view(task: ResearchTask) -> dict:
         "scope": plan.scope if plan else None, "mode": plan.mode if plan else None, "focus": plan.focus if plan else [],
         "companies": [c.model_dump() for c in plan.companies] if plan else [], "report_status": req.report_status if req else None, "report_note": req.report_note if req else None,
         "report_triggered_at": _iso(req.report_triggered_at) if req else None, "supervisor_conflicts": (req.supervisor_conflicts or []) if req else [], "data_source": plan.data_source if plan else "", "steps": steps,
+        "max_retries": max(0, get_settings().max_step_retries),  # automatic retries per step after a temporary error (the agent map shows "retry n/max")
     }

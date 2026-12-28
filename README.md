@@ -23,6 +23,53 @@ LangGraph and scikit-learn.
 | **9. Dashboard and research history** | Stock search (name or ticker, market picker, arrow keys, recent searches, clear "not found", top bar and Ctrl+K), task status badges (Pending / Processing / Completed / Partial / Failed) with the live Supervisor timeline, price / volume / SMA / EMA / RSI / MACD charts, fundamental dashboard (ratios by year, growth, peers, stability model, data issues), news summary with events and links, risk section, the consolidated report in the browser (same sections, labels and citations as the downloads), watchlist (add / remove from the stock page, search results and the report page), **previous research reports** (search, filter by status and routing, sort by date, 20 at a time with "load more", open, re-run the same request, delete with confirmation, PDF / Markdown / Excel per row) | - |
 | 10 | Deployment | coming |
 
+## Seeing the agents at work
+
+Four touches make the multi-agent design visible. They use only real data from each research task; nothing on these screens is a sample.
+
+- **Live agent map** (research page, `Agent map | Timeline` toggle above the Supervisor section). An SVG drawing of the Supervisor's
+  LangGraph flow for *this* task, built from the real plan (`GET /api/research/{id}/steps`: steps, `depends_on`, role, status) and
+  polled every 1.5 s while the task runs, sharing one request loop with the timeline. Left to right: your request -> Supervisor ->
+  market data (one node per company in a comparison, feeding the comparison agent) -> the analyses in parallel -> risk -> report
+  generation -> PDF / Markdown / Excel. A node is dim while waiting, glows and pulses while running, shows **F** (finished), **F\***
+  (finished with gaps, amber), an amber ring with "retry n/2" while the Supervisor retries, a grey **N** (not available), red when
+  failed, and very dim and dashed when it is not needed for the request. Links are the real dependencies: a moving lime dash while
+  data flows into a running node, solid lime when done, dashed grey for a step that was not needed. Click a node for its details,
+  "Show in timeline" and "Jump to its report section". The map scrolls sideways on narrow screens, respects reduced motion and has
+  an aria-label per node ("News & sentiment agent: finished in 2.3 s").
+- **"Written by" badges.** Every report section names the agent that prepared it, taken from the plan step whose output it is built
+  from (`author_agent`, `author_name`, `authors` in the report payload): Market data agent for the company overview, the analysis
+  agents for their sections, Risk analysis agent + Supervisor for conflicting findings, the Supervisor for the research process,
+  the Report generation agent for the summary, limitations and sources. Sections that were not requested name the agent with "not
+  run for this request". The web report shows a "by ..." pill (role name in the tooltip; a click highlights the node on the agent
+  map); the Markdown and PDF have a plain "Prepared by: ..." line under every heading, and the Excel Summary sheet a "Sections and
+  agents" table.
+- **Citation preview.** Hovering or focusing a citation such as [S5] in the web report opens a small preview (ID, type, title,
+  publisher, published or "data as of" date, retrieved time, the link's domain, "Open source" and "Go to Sources"), from data already
+  in the report. A tap opens it on touch screens; Escape or a tap outside closes it; a click on the citation still jumps to Sources.
+- **Meet the agents** (landing page, also at `/about`). One card per agent with its role: the Supervisor ("The manager"), Market data
+  ("The data collector"), Fundamental ("The accountant"), Technical ("The chart reader"), News & sentiment ("The journalist"), Risk
+  ("The risk officer"), Comparison ("The referee") and Report generation ("The writer"). "See it in action" opens the matching page
+  in the app; signed out, it goes through sign-in first and then on to that page (`?next=`, internal paths only). The same names and
+  role names are used on the map and the badges (`backend/app/agents/catalog.py`, mirrored in `frontend/src/agents.js`; a test keeps
+  them in step).
+
+## Screenshots
+
+What each main screen shows (run "Full analysis of TCS" or "TCS news" to see them with live data):
+
+- **Landing page - Meet the agents.** The flow strip (Your request -> Supervisor -> Agents -> Report) and the eight agent cards, with
+  the Fundamental and Risk cards in lime.
+- **Research page - Agent map while running.** The nodes light up one by one as each agent starts and finishes; the link into the
+  running agent carries a moving dash.
+- **Research page - Agent map for "TCS news".** Technical, Fundamental and Risk are dimmed and dashed ("not needed"), with dashed
+  grey links.
+- **Research page - demo faults** (`DEMO_FAULTS_ENABLED=true`). "Fail once" shows the amber retry ring before the node finishes;
+  "always fail" ends in a grey **N** and a *Partial* report.
+- **Report tab.** Each section title carries its "by ..." badge; hovering a citation opens the source preview.
+- **Downloads.** The PDF and Markdown show "Prepared by: ..." under every heading; the Excel Summary sheet ends with the "Sections
+  and agents" table.
+
 
 ## Quick start
 
@@ -40,7 +87,7 @@ npm install
 npm run dev                                            # http://localhost:5173
 
 # 3. Tests
-cd backend && pytest                                   # 360 tests
+cd backend && pytest                                   # 366 tests
 ```
 
 Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
@@ -95,7 +142,7 @@ backend/app/
   risk/           volatility, drawdown, financial and sector risk, conflicts, data quality, scenarios, assessment (Module 6)
   agents/report_agent.py  Report Generation Agent (Module 8): sections, labels, numbered citations, completeness, renders
   workflow/       research task runner, report section builders, PDF and Excel renderers
-backend/tests/    360 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
+backend/tests/    366 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
 notebooks/        01 data cleaning, 02 financial stability model, 03 trend model, 04 news sentiment model, 05 risk calculation validation
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components
@@ -177,7 +224,7 @@ Demo mode: set `DEMO_FAULTS_ENABLED=true` in `backend/.env` and a request may in
 | GET | `/api/market/{ticker}/similar?market=&period=` | Same-sector companies to suggest below an analysis |
 | POST/GET/DELETE | `/api/research`, `/api/research/{id}` | Research tasks and history (POST takes `request_text` or the structured fields) |
 | POST | `/api/research/parse` | Understand a request and preview the plan without running it |
-| GET | `/api/research/{id}/steps` | The plan and the live status of every step |
+| GET | `/api/research/{id}/steps` | The plan, the live status of every step and the automatic retry limit (`max_retries`); the agent map and the timeline read it |
 | GET | `/api/research/{id}/report.pdf` | PDF report download |
 | GET | `/api/research/{id}/report.md` | Markdown report download |
 | GET | `/api/research/{id}/report.xlsx` | Excel export (11 sheets) |

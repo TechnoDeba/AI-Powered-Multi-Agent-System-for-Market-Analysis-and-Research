@@ -102,6 +102,24 @@ def report_sources(task, report: dict | None) -> list[dict[str, Any]]:
             for k, (_, d) in enumerate(docs)]
 
 
+SECTIONS_AND_AGENTS = "Sections and agents"
+
+
+def section_agents(report: dict | None) -> list[list[str]]:
+    """[section title, 'Risk analysis agent (The risk officer) + Supervisor (The manager)'] for every part of the report."""
+    if not report:
+        return []
+
+    def who(authors: list[dict]) -> str:
+        return " + ".join(f"{a['name']} ({a['role_name']})" + (f" - {a['note']}" if a.get("note") else "") for a in authors)
+
+    rows = [["Executive summary", who(report.get("summary_authors") or [])]] if report.get("summary_authors") else []
+    rows += [[s["title"], who(s["authors"])] for s in report.get("sections", []) if s.get("authors")]
+    if report.get("sources_authors"):
+        rows.append(["Sources", who(report["sources_authors"])])
+    return rows
+
+
 def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str], report: dict | None = None) -> bytes:
     """task: ResearchTask with request, steps, source_documents, report loaded. results: agent name -> output_json (None if failed).
     report: the Report Generation Agent's output (its numbered sources and executive summary)."""
@@ -142,7 +160,16 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str], 
                      f"sources {', '.join(f_['citations']) or 'none'})"])
     rows += [["Task started", task.started_at], ["Task completed", task.completed_at],
              ["Disclaimer", "For research and education. Not investment advice."]]
+    authored = section_agents(report)
+    if authored:
+        rows += [[None, None], [SECTIONS_AND_AGENTS, "Prepared by (role)"]] + authored
     _sheet(wb, "Summary", ["Item", "Value"], rows)
+    ws_sum = wb["Summary"]
+    for r in ws_sum.iter_rows(min_col=1, max_col=2):
+        if r[0].value == SECTIONS_AND_AGENTS:
+            for c in r:
+                c.font = Font(bold=True)
+                c.fill = HEAD_FILL
 
     # ---- Process
     prow = []

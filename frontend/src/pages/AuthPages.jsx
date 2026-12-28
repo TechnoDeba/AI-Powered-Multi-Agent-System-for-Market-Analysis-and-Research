@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { safeNext } from '../agents'
 import { Auth } from '../api'
 import { useAuth } from '../auth'
 import { Alert } from '../components/ui'
@@ -96,12 +97,15 @@ export function Login() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const [params] = useSearchParams()
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const justRegistered = location.state?.registered
+  // where to go after signing in: ?next= (from a landing page link) or the protected page that sent us here; internal paths only
+  const next = safeNext(params.get('next')) || safeNext(location.state?.from) || '/'
 
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={next} replace />
 
   const submit = async (e) => {
     e.preventDefault()
@@ -109,7 +113,7 @@ export function Login() {
     setError('')
     try {
       await login(form.email, form.password)
-      navigate(location.state?.from || '/', { replace: true })
+      navigate(next, { replace: true })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -129,7 +133,7 @@ export function Login() {
         </SubmitButton>
         <p className="text-center text-sm text-white/60">
           No account?{' '}
-          <Link to="/register" className={switchLink}>
+          <Link to={next !== '/' ? `/register?next=${encodeURIComponent(next)}` : '/register'} className={switchLink}>
             Register
           </Link>
         </p>
@@ -141,6 +145,8 @@ export function Login() {
 export function Register() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
   const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm_password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -158,7 +164,7 @@ export function Register() {
     setError('')
     try {
       await Auth.register(form)
-      navigate('/login', { state: { registered: true } })
+      navigate(next ? `/login?next=${encodeURIComponent(next)}` : '/login', { state: { registered: true } })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -197,7 +203,7 @@ export function Register() {
         </SubmitButton>
         <p className="text-center text-sm text-white/60">
           Already registered?{' '}
-          <Link to="/login" className={switchLink}>
+          <Link to={next ? `/login?next=${encodeURIComponent(next)}` : '/login'} className={switchLink}>
             Sign in
           </Link>
         </p>

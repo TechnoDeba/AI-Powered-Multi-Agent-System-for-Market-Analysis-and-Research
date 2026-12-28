@@ -54,6 +54,7 @@ def _styles() -> dict[str, ParagraphStyle]:
         "h3": ParagraphStyle("h3", fontSize=10.5, leading=14, spaceBefore=10, spaceAfter=4, **{**base, "fontName": "Helvetica-Bold"}),
         "small": ParagraphStyle("small", fontSize=8, leading=11, **{**base, "textColor": GREY}),
         "label": ParagraphStyle("label", fontSize=7.5, leading=10, **{**base, "textColor": GREY, "fontName": "Helvetica-Bold"}),
+        "prepared": ParagraphStyle("prepared", fontSize=8, leading=11, spaceAfter=4, **{**base, "textColor": GREY}),  # upright, not italic
     }
 
 
@@ -187,6 +188,9 @@ def build_pdf(markdown: str, summary: str | None = None) -> bytes:
             bullets[-1] += "\n" + s
         elif s in ("", "---"):
             flush()
+        elif s.startswith("Prepared by: "):  # which agent prepared the section (one plain line under the heading)
+            flush()
+            flow.append(Paragraph(_inline(s), st["prepared"]))
         elif re.fullmatch(r"_.+_", s):
             flush()
             flow.append(Spacer(1, 6))

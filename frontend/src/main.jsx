@@ -13,6 +13,7 @@ import WatchlistPage from './pages/WatchlistPage'
 import SourcesPage from './pages/SourcesPage'
 import Dashboard from './pages/Dashboard'
 import Landing from './pages/Landing'
+import LatestResearch from './pages/LatestResearch'
 import ResearchPage from './pages/ResearchPage'
 import StockPage from './pages/StockPage'
 
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')).render(
           <Route index element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/about" element={<Landing />} />
           <Route
             element={
               <ProtectedRoute>
@@ -46,6 +48,7 @@ createRoot(document.getElementById('root')).render(
           >
             <Route path="/stock/:market/:ticker" element={<StockPage />} />
             <Route path="/research" element={<ResearchListPage />} />
+            <Route path="/research/latest" element={<LatestResearch />} />
             <Route path="/research/:id" element={<ResearchPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />
             <Route path="/preferences" element={<PreferencesPage />} />

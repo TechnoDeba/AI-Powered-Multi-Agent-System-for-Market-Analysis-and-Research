@@ -24,9 +24,12 @@ from typing import Any, Callable, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
+from app.agents.catalog import SUPERVISOR
+from app.agents.catalog import info as agent_info
 from app.market_data.markets import MARKET_LABELS, PERIOD_LABELS, AnalysisPeriod, Market
+from app.supervisor.planner import STEPS as PLAN_STEPS
 from app.workflow.report_sections import (
-    LABEL_TEXT, NEWS_TYPES, NOT_PROVIDED, NOT_REQUESTED, RB, ContentBlock, KeyFinding, ReportSection, comparison_section,
+    LABEL_TEXT, NEWS_TYPES, NOT_PROVIDED, NOT_REQUESTED, RB, ContentBlock, KeyFinding, ReportSection, SectionAuthor, comparison_section,
     conflicts_section, executive_summary, fundamental_section, limitations_section, news_section, overview_section, process_block,
     risk_section, technical_section,
 )
@@ -43,6 +46,13 @@ TYPE_LABELS = {"price_history": "Price history", "company_profile": "Company pro
                "third_party_release": "Third-party release", "model_card": "Model card", "run_log": "Run log", "search": "Search results"}
 SECTION_ORDER = ["overview", "comparison", "fundamental", "technical", "news", "risk", "conflicts", "process", "limitations"]
 TOKEN = re.compile(r"\u27e6(\d+)\u27e7")
+# which plan step's output each part of the report is built from ("supervisor" = the Supervisor's own records)
+SECTION_STEPS: dict[str, list[str]] = {
+    "summary": ["report"], "overview": ["market_data"], "comparison": ["comparison"], "fundamental": ["fundamental"],
+    "technical": ["technical"], "news": ["news"], "risk": ["risk"], "conflicts": ["risk", SUPERVISOR], "process": [SUPERVISOR],
+    "limitations": ["report"], "sources": ["report"],
+}
+NOT_RUN = "not run for this request"
 
 
 class ReportSource(BaseModel):
@@ -92,6 +102,8 @@ class ReportAgentOutput(BaseModel):
     disclaimer: str = DISCLAIMER
     markdown: str = ""
     generated_by: str = "rule-based"
+    summary_authors: list[SectionAuthor] = []  # the executive summary's "Prepared by" (the sections carry their own)
+    sources_authors: list[SectionAuthor] = []
 
 
 class ReportInput(BaseModel):
@@ -126,6 +138,7 @@ class State(TypedDict, total=False):
     flat_limits: list[str]
     sources: list[ReportSource]
     completeness: Completeness
+    authors: dict[str, list[SectionAuthor]]
     markdown: str
     output: ReportAgentOutput
 
@@ -268,7 +281,9 @@ class ReportGenerationAgent:
         return {"sections": sections, "findings": findings, "sources": sources}
 
     def _label_content(self, state: State) -> dict:
-        """Every block carries a known label; an interpretation without its own citation cites the facts of its section."""
+        """Every block carries a known label; an interpretation without its own citation cites the facts of its section.
+        Every section is also labelled with the agent that prepared it (from the plan step whose output it is built from)."""
+        rb = state["rb"]
         sections = {}
         for sid, sec in state["sections"].items():
             pool = list(dict.fromkeys(c for b in sec.blocks for c in b.citations))
@@ -279,8 +294,10 @@ class ReportGenerationAgent:
                 if not b.citations and b.label == "interpretation" and pool:
                     b = b.model_copy(update={"citations": pool})
                 blocks.append(b)
-            sections[sid] = sec.model_copy(update={"blocks": blocks})
-        return {"sections": sections}
+            who = section_authors(rb, sid)
+            sections[sid] = sec.model_copy(update={"blocks": blocks, "authors": who, "author_agent": who[0].agent,
+                                                   "author_name": " + ".join(a.name for a in who)})
+        return {"sections": sections, "authors": {"summary": section_authors(rb, "summary"), "sources": section_authors(rb, "sources")}}
 
     def _check_completeness(self, state: State) -> dict:
         inp, secs = state["inp"], state["sections"]
@@ -328,7 +345,8 @@ def _output(state: State, md: str, comp: Completeness) -> ReportAgentOutput:
         ticker=inp.ticker, market=inp.market, period=inp.period, title=state["title"], scope=state["scope"], mode=rb.mode,
         report_status=comp.status, report_note=comp.note, generated_at=rb.generated_at.isoformat(), overview=state["overview"],
         executive_summary=state["findings"], sections=[state["sections"][s] for s in SECTION_ORDER if s in state["sections"]],
-        sources=state["sources"], completeness=comp, summary=_summary(state), limitations=state["flat_limits"], markdown=md)
+        sources=state["sources"], completeness=comp, summary=_summary(state), limitations=state["flat_limits"], markdown=md,
+        summary_authors=state["authors"]["summary"], sources_authors=state["authors"]["sources"])
 
 
 def _summary(state: State) -> str:
@@ -364,7 +382,7 @@ def render_markdown(state: State) -> str:
              f"- **Report status:** {comp.note or comp.status}",
              f"- **Generated:** {rb.generated_at.strftime('%Y-%m-%d %H:%M UTC')}", "",
              LEGEND, "",
-             "## Executive summary", ""]
+             "## Executive summary", "", prepared_by(state["authors"]["summary"]), ""]
     if state["findings"]:
         for f in state["findings"]:
             lines.append(f"- **{LABEL_TEXT[f.label]}:** {f.text}" + (f" {_cites(f.citations)}" if f.citations else ""))
@@ -375,7 +393,7 @@ def render_markdown(state: State) -> str:
         sec = state["sections"].get(sid)
         if sec is None:
             continue
-        lines += [f"## {sec.title}", ""]
+        lines += [f"## {sec.title}", "", prepared_by(sec.authors), ""]
         if sec.status != "present":
             lines += [sec.reason or (NOT_REQUESTED if sec.status == "not_requested" else "Unavailable."), ""]
             continue
@@ -386,7 +404,7 @@ def render_markdown(state: State) -> str:
         if sid == "limitations":
             lines += [f"**Not investment advice.** {DISCLAIMER.split('. ')[0]}. This report describes historical and reported data; it is "
                       "not investment advice and does not recommend buying or selling any security.", ""]
-    lines += ["## Sources", "", "Every [S#] above points to one entry here. Published = when the article or release came out; "
+    lines += ["## Sources", "", prepared_by(state["authors"]["sources"]), "", "Every [S#] above points to one entry here. Published = when the article or release came out; "
               "data as of = the last date the data covers; retrieved = when StockIT fetched it.", ""]
     for s in state["sources"]:
         when = []
@@ -403,6 +421,46 @@ def render_markdown(state: State) -> str:
         lines.append("- No sources were stored.")
     lines += ["", "---", f"_{DISCLAIMER} Facts come from the listed sources; calculated metrics are computed from them; interpretations are produced by rules or trained models._"]
     return "\n".join(lines)
+
+
+def section_authors(rb: RB, sid: str) -> list[SectionAuthor]:
+    """The agents behind a part of the report, read from the plan steps the Supervisor passed in (agent, role, status).
+    Without a plan (the agent used on its own) the registry's step -> agent table and the outputs present are used."""
+    plan = {s["step"]: s for s in (rb.process or {}).get("steps", [])}
+    outputs = {"market_data": rb.market_data, "technical": rb.technical, "fundamental": rb.fundamental, "news": rb.news,
+               "risk": rb.risk, "comparison": rb.comparison}
+    out = []
+    for st in SECTION_STEPS.get(sid, ["report"]):
+        if st == SUPERVISOR:
+            agent, ran, note = SUPERVISOR, True, None
+        elif st == "report":
+            agent = plan[st]["agent"] if st in plan else PLAN_STEPS[st][0]
+            ran, note = True, ("compiled from all agents" if sid == "limitations" else None)
+        elif st in plan:
+            ps = plan[st]
+            agent = ps["agent"]
+            if ps.get("role") == "not_needed" or ps.get("needed") is False:
+                ran, note = False, NOT_RUN
+            elif ps.get("status") in ("failed", "unavailable", "skipped"):
+                ran, note = False, "did not finish"
+            else:
+                ran, note = True, None
+        else:
+            agent = PLAN_STEPS[st][0]
+            not_run = rb.mode != "comparison" if st == "comparison" else rb.role(st) == "not_needed"
+            if not_run:
+                ran, note = False, NOT_RUN
+            else:
+                ran = outputs.get(st) is not None
+                note = None if ran else "did not finish"
+        a = agent_info(agent)
+        out.append(SectionAuthor(agent=agent, name=a.name, role_name=a.role_name, step=None if st == SUPERVISOR else st, ran=ran, note=note))
+    return out
+
+
+def prepared_by(authors: list[SectionAuthor]) -> str:
+    """'Prepared by: Risk analysis agent + Supervisor' (a plain line under each section heading in the Markdown and PDF)."""
+    return "Prepared by: " + " + ".join(a.name + (f" ({a.note})" if a.note else "") for a in authors)
 
 
 def missing_note(value: Any) -> str:

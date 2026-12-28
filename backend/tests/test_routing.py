@@ -10,7 +10,7 @@ from app.deps import get_provider
 from app.main import app
 from app.market_data.base import ProviderError
 from app.supervisor.planner import build_plan
-from tests.conftest import csrf
+from tests.conftest import csrf, section_body
 from tests.fakes import FakeProvider
 from tests.test_supervisor import PhraseProvider, by_step, demo, parse, start, steps_of  # noqa: F401  (demo is a fixture)
 
@@ -145,7 +145,7 @@ def test_not_needed_steps_do_not_run_and_the_report_has_only_requested_sections(
     md = report_of(auth_client, t["task_id"])
     assert "## Technical analysis" in md and "- **Scope:** Focus: technical" in md and "## Company overview" in md  # the overview is always there
     for title in ("Fundamental analysis", "News and sentiment", "Risk assessment", "Conflicting findings"):  # one line each, nothing else
-        assert md.split(f"## {title}")[1].split("\n## ")[0].strip().startswith("Not requested in this research."), title
+        assert section_body(md, title).startswith("Not requested in this research."), title
     assert "## Supporting analyses" not in md
     assert "Not needed for this request" in md  # the process table still lists the steps and why they did not run
 
@@ -157,7 +157,7 @@ def test_news_focus_does_not_fetch_prices_for_analysis_or_financials(auth_client
     md = report_of(auth_client, t["task_id"])
     assert "## News and sentiment" in md
     for title in ("Technical analysis", "Risk assessment"):
-        assert md.split(f"## {title}")[1].split("\n## ")[0].strip() == "Not requested in this research.", title
+        assert section_body(md, title) == "Not requested in this research.", title
 
 
 def test_risk_focus_runs_supporting_steps_and_collapses_their_sections(auth_client):
@@ -235,7 +235,7 @@ def test_comparison_runs_market_data_per_company_then_compares(auth_client):
     assert md.startswith("# ACME vs PEER1 - Comparison Report") and "- **Scope:** Comparison: ACME vs PEER1" in md
     assert "## Comparison" in md and "| Measure | ACME | PEER1 | Basis |" in md and "Price change over the period" in md
     for title in ("Technical analysis", "Fundamental analysis", "News and sentiment", "Risk assessment"):
-        assert md.split(f"## {title}")[1].split("\n## ")[0].strip().startswith("Not requested in this research."), title
+        assert section_body(md, title).startswith("Not requested in this research."), title
     assert auth_client.get(f"/api/research/{t['task_id']}/report.pdf").content.startswith(b"%PDF")
     wb = load_workbook(io.BytesIO(auth_client.get(f"/api/research/{t['task_id']}/report.xlsx").content))
     assert wb.sheetnames == ["Summary", "Process", "Comparison", "Prices", "Data issues", "Sources"]

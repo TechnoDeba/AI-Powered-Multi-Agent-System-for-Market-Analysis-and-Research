@@ -62,3 +62,10 @@ def db_session(client):
     s = database.new_session()
     yield s
     s.close()
+
+
+def section_body(md: str, title: str) -> str:
+    """The text of one '## title' section of a report, without the 'Prepared by: ...' line under its heading."""
+    body = md.split(f"## {title}")[1].split("\n## ")[0].strip()
+    first, _, rest = body.partition("\n")
+    return rest.strip() if first.startswith("Prepared by: ") else body

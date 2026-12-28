@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 
 from app.agents.report_agent import LEGEND, ReportGenerationAgent, ReportInput
 from app.supervisor.registry import REPORT_AGENT, REPORT_STEP
-from tests.conftest import csrf
+from tests.conftest import csrf, section_body
 from tests.test_supervisor import demo, start, steps_of  # noqa: F401  (demo is a fixture)
 
 SECTION_TITLES = ["Executive summary", "Company overview", "Fundamental analysis", "Technical analysis", "News and sentiment",
@@ -145,8 +145,8 @@ def test_focused_request_marks_sections_not_requested(auth_client):
     for sid in ("technical", "fundamental", "risk", "conflicts"):
         assert status[sid] == "not_requested", sid
     for title in ("Technical analysis", "Fundamental analysis", "Risk assessment"):
-        block = md.split(f"## {title}")[1].split("\n## ")[0]
-        assert block.strip().startswith("Not requested in this research."), block
+        block = section_body(md, title)
+        assert block.startswith("Not requested in this research."), block
     assert {f["section"] for f in rep["executive_summary"]} <= {"news", "overview"}
     assert "- **Scope:** Focus: news" in md
 
@@ -263,3 +263,118 @@ def test_report_needs_ownership(auth_client, client):
         assert client.get(f"/api/research/{tid}/report.{ext}").status_code == 404
     assert client.get(f"/api/research/{tid}").status_code == 404
     assert csrf(client)
+
+
+# ------------------------------------------------------------------ "written by": the agent behind each section
+FULL_AUTHORS = {"overview": ["market_data"], "fundamental": ["fundamental_analysis"], "technical": ["technical_analysis"],
+                "news": ["news_analysis"], "risk": ["risk_analysis"], "conflicts": ["risk_analysis", "supervisor"],
+                "process": ["supervisor"], "limitations": ["report_agent"]}
+
+
+def authors(section):
+    return [a["agent"] for a in section["authors"]]
+
+
+def test_every_section_of_a_full_analysis_names_its_author(auth_client):
+    tid, detail, rep = run(auth_client, {"request_text": "Full analysis of ACME"})
+    assert {s["id"]: authors(s) for s in rep["sections"]} == FULL_AUTHORS
+    for s in rep["sections"]:
+        assert s["author_agent"] == s["authors"][0]["agent"] and s["author_name"]
+        assert all(a["ran"] and a["role_name"] for a in s["authors"]), s["id"]
+    assert sec(rep, "risk")["author_name"] == "Risk analysis agent" and sec(rep, "risk")["authors"][0]["role_name"] == "The risk officer"
+    assert sec(rep, "conflicts")["author_name"] == "Risk analysis agent + Supervisor"
+    assert sec(rep, "news")["author_name"] == "News & sentiment agent"
+    assert sec(rep, "limitations")["authors"][0]["note"] == "compiled from all agents"
+    assert [a["agent"] for a in rep["summary_authors"]] == ["report_agent"] == [a["agent"] for a in rep["sources_authors"]]
+    # the authors come from the plan steps the Supervisor ran (the step that produced the content)
+    plan = {s["step"]: s["agent"] for s in steps_of(auth_client, tid)["steps"]}
+    for s in rep["sections"]:
+        for a in s["authors"]:
+            if a["step"]:
+                assert plan[a["step"]] == a["agent"], (s["id"], a)
+
+    # Markdown: one plain "Prepared by" line right under every section heading (Executive summary and Sources included)
+    md = detail["report"]["report_content"]
+    lines = md.splitlines()
+    heads = [i for i, line in enumerate(lines) if line.startswith("## ")]
+    assert len(heads) == len(SECTION_TITLES)
+    for i in heads:
+        assert lines[i + 1] == "" and lines[i + 2].startswith("Prepared by: "), lines[i]
+    assert "Prepared by: Risk analysis agent\n" in md and "Prepared by: Risk analysis agent + Supervisor\n" in md
+    assert "Prepared by: Report generation agent (compiled from all agents)\n" in md
+    assert "_Prepared by" not in md  # not italic
+
+    # PDF: the same lines
+    try:
+        import fitz  # pymupdf
+    except ImportError:  # pragma: no cover
+        fitz = None
+    if fitz is not None:
+        pdf = auth_client.get(f"/api/research/{tid}/report.pdf").content
+        doc = fitz.open(stream=pdf, filetype="pdf")
+        flat = " ".join(" ".join(p.get_text() for p in doc).split())
+        for name in ("Market data agent", "Fundamental analysis agent", "Technical analysis agent", "News & sentiment agent",
+                     "Risk analysis agent + Supervisor", "Report generation agent"):
+            assert f"Prepared by: {name}" in flat, name
+        italic = [sp["text"] for p in doc for b in p.get_text("dict")["blocks"] for line in b.get("lines", []) for sp in line["spans"]
+                  if "Prepared by" in sp["text"] and (sp["flags"] & 2)]
+        assert italic == []
+
+    # Excel: a "Sections and agents" table on the Summary sheet
+    wb = load_workbook(io.BytesIO(auth_client.get(f"/api/research/{tid}/report.xlsx").content))
+    rows = [r[:2] for r in wb["Summary"].iter_rows(values_only=True)]
+    k = rows.index(("Sections and agents", "Prepared by (role)"))
+    table_ = dict(rows[k + 1:])
+    assert table_["Executive summary"] == "Report generation agent (The writer)"
+    assert table_["Risk assessment"] == "Risk analysis agent (The risk officer)"
+    assert table_["Conflicting findings"] == "Risk analysis agent (The risk officer) + Supervisor (The manager)"
+    assert table_["Sources"] == "Report generation agent (The writer)"
+
+
+def test_a_focused_report_names_the_agents_that_were_not_run(auth_client):
+    _tid, detail, rep = run(auth_client, {"request_text": "ACME news"})
+    news = sec(rep, "news")
+    assert authors(news) == ["news_analysis"] and news["authors"][0]["ran"]
+    for sid, agent in (("technical", "technical_analysis"), ("fundamental", "fundamental_analysis"), ("risk", "risk_analysis")):
+        a = sec(rep, sid)["authors"][0]
+        assert a["agent"] == agent and a["ran"] is False and a["note"] == "not run for this request", sid
+    md = detail["report"]["report_content"]
+    assert "Prepared by: Technical analysis agent (not run for this request)" in md
+    assert "Prepared by: Risk analysis agent (not run for this request) + Supervisor" in md
+
+
+def test_a_comparison_report_is_written_by_the_comparison_agent(auth_client):
+    _tid, detail, rep = run(auth_client, {"request_text": "ACME vs PEER1"})
+    assert authors(sec(rep, "comparison")) == ["comparison_agent"] and sec(rep, "comparison")["authors"][0]["ran"]
+    assert sec(rep, "comparison")["author_name"] == "Comparison agent"
+    assert authors(sec(rep, "overview")) == ["market_data"]
+    for sid in ("technical", "fundamental", "news", "risk"):
+        assert sec(rep, sid)["authors"][0]["note"] == "not run for this request", sid
+    assert "Prepared by: Comparison agent" in detail["report"]["report_content"]
+
+
+def test_a_failed_agent_is_named_as_not_finished(auth_client, demo):
+    _tid, _detail, rep = run(auth_client, {"request_text": "Full analysis of ACME", "simulate": {"news": "fail_always"}})
+    a = sec(rep, "news")["authors"][0]
+    assert a["agent"] == "news_analysis" and a["ran"] is False and a["note"] == "did not finish"
+
+
+def test_authors_without_the_supervisor_come_from_the_registry():
+    out = ReportGenerationAgent(render_pdf=False).run(ReportInput(ticker="ACME", market="NASDAQ", period="1Y",
+                                                                  failures={"market_data": "provider down"}))
+    by_id = {s.id: s for s in out.sections}
+    assert by_id["overview"].author_agent == "market_data" and by_id["overview"].authors[0].ran is False
+    assert by_id["limitations"].author_agent == "report_agent"
+    assert "process" not in by_id and "Prepared by: Report generation agent" in out.markdown
+
+
+def test_role_names_match_the_frontend():
+    """The agent map, the report badges and the landing page use frontend/src/agents.js; it must say what the backend says."""
+    from pathlib import Path
+
+    from app.agents.catalog import AGENTS
+    js = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "agents.js").read_text(encoding="utf-8")
+    for agent, a in AGENTS.items():
+        m = re.search(r"\b" + re.escape(agent) + r":\s*\{([^}]*)\}", js)
+        assert m, agent
+        assert f"name: '{a.name}'" in m.group(1) and f"role: '{a.role_name}'" in m.group(1), agent
