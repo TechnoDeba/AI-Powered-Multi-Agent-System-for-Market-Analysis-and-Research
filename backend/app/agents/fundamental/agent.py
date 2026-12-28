@@ -309,7 +309,8 @@ class FundamentalAnalysisAgent:
         if not periods:
             return metrics
         fy = periods[0].year
-        years_back = len(periods) - 1
+        # The provider often lists an oldest year without figures, so count from the oldest one with revenue.
+        years_back = max((i for i in range(len(periods)) if value("total_revenue", i) is not None), default=0)
 
         def add(key, label, category, val, unit, formula, inputs, assessed=(None, "neutral"), provider=None, note=None):
             assessment, signal = assessed

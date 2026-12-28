@@ -15,7 +15,7 @@ from app.services.market_data.service import MarketDataService
 @lru_cache
 def get_market_data_service() -> MarketDataService:
     """One shared service (and cache) for the whole app. Tests replace it with a fake."""
-    return MarketDataService(YahooFinanceProvider(), get_settings().market_data_cache_seconds)
+    return MarketDataService(YahooFinanceProvider(), get_settings().market_data_cache_seconds, attempts=2)
 
 
 __all__ = [

@@ -157,3 +157,26 @@ def test_cache_reuses_downloads(provider):
     cached.get_price_history("INFY", Market.NSE, AnalysisPeriod.ONE_YEAR)
     cached.get_price_history("INFY", Market.NSE, AnalysisPeriod.ONE_YEAR)
     assert provider.calls.count(("history", "INFY.NS")) == 1
+
+
+def test_a_short_outage_is_bridged_by_a_second_try(provider, monkeypatch):
+    original, calls = provider.history, []
+
+    def fails_first(symbol, period):
+        calls.append(symbol)
+        if len(calls) == 1:
+            raise ProviderUnavailableError("hiccup")
+        return original(symbol, period)
+
+    monkeypatch.setattr(provider, "history", fails_first)
+    service = MarketDataService(provider, attempts=2, pause_seconds=0)
+    assert service.get_price_history("INFY", Market.NSE, AnalysisPeriod.ONE_MONTH).bars
+    assert len(calls) == 2
+
+
+def test_second_try_is_only_for_outages(provider):
+    service = MarketDataService(provider, attempts=2, pause_seconds=0)
+    provider.unavailable = True
+    with pytest.raises(ProviderUnavailableError):
+        service.get_info("INFY", Market.NSE)
+    assert len(provider.calls) == 2  # tried twice, then the error is passed on

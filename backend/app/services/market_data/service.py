@@ -24,7 +24,12 @@ from app.schemas.market import (
     StockSearchResult,
 )
 from app.services.market_data import statements as stmt
-from app.services.market_data.provider import MarketDataProvider, NewsItem, SymbolNotFoundError
+from app.services.market_data.provider import (
+    MarketDataProvider,
+    NewsItem,
+    ProviderUnavailableError,
+    SymbolNotFoundError,
+)
 from app.services.market_data.symbols import (
     BENCHMARK,
     MARKET_CURRENCY,
@@ -78,8 +83,12 @@ class _TTLCache:
 
 
 class MarketDataService:
-    def __init__(self, provider: MarketDataProvider, cache_seconds: int = 900):
+    def __init__(self, provider: MarketDataProvider, cache_seconds: int = 900, attempts: int = 1,
+                 pause_seconds: float = 0.4):
+        """`attempts`: how often one download is tried when the provider does not answer."""
         self.provider = provider
+        self.attempts = attempts
+        self.pause_seconds = pause_seconds
         self.cache = _TTLCache(cache_seconds)
 
     # ---------- helpers ----------
@@ -96,7 +105,15 @@ class MarketDataService:
         """Cached provider call. Returns (value, time it was actually fetched)."""
 
         def load():
-            return loader(), datetime.now(UTC)
+            # Agents carry on without a price or the news if a download fails, so a short
+            # hiccup would cost the report some ratios. A second try right here avoids that.
+            for attempt in range(1, self.attempts + 1):
+                try:
+                    return loader(), datetime.now(UTC)
+                except ProviderUnavailableError:
+                    if attempt == self.attempts:
+                        raise
+                    time.sleep(self.pause_seconds)
 
         return self.cache.get_or_load((kind, symbol), load)
 

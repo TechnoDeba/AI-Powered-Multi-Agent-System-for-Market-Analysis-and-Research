@@ -216,3 +216,17 @@ def test_endpoint_unknown_stock_is_unavailable(client, auth_headers):
 def test_endpoint_provider_down_is_503(client, auth_headers, fake_market):
     fake_market.unavailable = True
     assert client.get(f"{API}/agents/fundamental/NSE/INFY", headers=auth_headers).status_code == 503
+
+
+def test_cagr_starts_at_the_oldest_year_with_revenue(agent, provider):
+    """Yahoo often adds an empty oldest year; it must not hide the growth rate."""
+    original = provider.statements
+
+    def with_empty_oldest_year(symbol):
+        frames = {name: frame.copy() for name, frame in original(symbol).items()}
+        frames["income"][min(frames["income"].columns)] = float("nan")
+        return frames
+
+    provider.statements = with_empty_oldest_year
+    cagr = metric(agent.run("INFY", Market.NSE), "revenue_cagr")
+    assert cagr.label == "Revenue CAGR (2 years)" and cagr.value == approx(0.10)
