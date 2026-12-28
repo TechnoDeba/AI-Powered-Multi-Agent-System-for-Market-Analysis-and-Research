@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 import { isActive } from '../../hooks/useResearchTask'
 import { Card } from '../ui'
 import { AGENT_NAMES } from './status'
@@ -12,15 +14,38 @@ const MARK = {
 
 const LOG_STYLE = { info: 'text-slate-600', warning: 'text-amber-700', error: 'text-red-700' }
 
+// Shown while the agents work: how many have finished and how long it has taken.
+function LiveProgress({ done, total, startedAt }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.round((now - new Date(startedAt).getTime()) / 1000))
+  return (
+    <div className="mb-4">
+      <p className="mb-1.5 flex justify-between text-sm text-slate-600">
+        <span>{done} of {total} agents finished</span><span className="tabular-nums">{seconds} s</span>
+      </p>
+      <div role="progressbar" aria-label="Research progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}
+        className="h-2 overflow-hidden rounded-full bg-slate-100">
+        <div className="h-full rounded-full bg-indigo-600 transition-all duration-500" style={{ width: `${Math.max(5, (done / total) * 100)}%` }} />
+      </div>
+    </div>
+  )
+}
+
 export default function ProgressCard({ task }) {
   const steps = task.trace?.plan?.length
     ? task.trace.plan
     : task.pending_agents.map((agent) => ({ agent, purpose: '', depends_on: [] }))
   const runs = Object.fromEntries(task.agents.map((run) => [run.agent, run]))
   const active = isActive(task)
+  const finished = task.agents.filter((run) => run.status !== 'failed').length
 
   return (
     <Card title="How the research ran" description="Planned and checked by the Supervisor. Fundamental, technical and news run at the same time; risk uses their results.">
+      {active && <LiveProgress done={finished} total={steps.length} startedAt={task.created_at} />}
       <ol className="divide-y divide-slate-100" aria-label="Agent progress">
         {steps.map((step) => {
           const run = runs[step.agent]

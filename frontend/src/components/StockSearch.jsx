@@ -10,6 +10,7 @@ import { fieldBaseClass } from './ui'
 const DEBOUNCE_MS = 350
 
 // Search box with a results dropdown. Picking a result opens that stock's page.
+// Enter opens the first result, the arrow keys move through the list and Escape closes it.
 export default function StockSearch({ autoFocus = false }) {
   const { token } = useAuth()
   const handleError = useApiErrorHandler()
@@ -18,13 +19,16 @@ export default function StockSearch({ autoFocus = false }) {
   const [query, setQuery] = useState('')
   const [market, setMarket] = useState('')
   const [results, setResults] = useState([])
+  const [resultsFor, setResultsFor] = useState('') // the search these results belong to
   const [status, setStatus] = useState('idle') // idle | loading | done | error
   const [error, setError] = useState('')
   const [open, setOpen] = useState(false)
   const boxRef = useRef(null)
+  const inputRef = useRef(null)
 
   const text = query.trim()
   const searching = text.length >= 2
+  const searchKey = `${market}:${text}`
 
   // Wait until the user stops typing before calling the API.
   useEffect(() => {
@@ -37,6 +41,7 @@ export default function StockSearch({ autoFocus = false }) {
         .then((found) => {
           if (cancelled) return
           setResults(found)
+          setResultsFor(`${market}:${text}`)
           setStatus('done')
           setOpen(true)
         })
@@ -68,13 +73,33 @@ export default function StockSearch({ autoFocus = false }) {
     navigate(`/stocks/${result.market}/${encodeURIComponent(result.ticker)}`)
   }
 
+  function onKeyDown(event) {
+    if (event.key === 'Escape') {
+      setOpen(false)
+      inputRef.current.focus()
+      return
+    }
+    if (!open || status !== 'done' || results.length === 0) return
+    const buttons = [...boxRef.current.querySelectorAll('li button')]
+    const current = buttons.indexOf(document.activeElement) // -1 while the text field has the focus
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const next = current + (event.key === 'ArrowDown' ? 1 : -1)
+      if (next < 0) inputRef.current.focus()
+      else buttons[Math.min(next, buttons.length - 1)].focus()
+    } else if (event.key === 'Enter' && event.target === inputRef.current && resultsFor === searchKey) {
+      openStock(results[0]) // never a result of the text typed before
+    }
+  }
+
   return (
-    <div ref={boxRef} className="relative w-full">
+    <div ref={boxRef} className="relative w-full" onKeyDown={onKeyDown}>
       <div className="flex gap-2">
         <input
+          ref={inputRef}
           type="search"
           aria-label="Search stocks"
-          placeholder="Search a company or ticker, e.g. Infosys or AAPL"
+          placeholder="Company or ticker"
           className={`${fieldBaseClass} min-w-0 flex-1`}
           value={query}
           autoFocus={autoFocus}
@@ -99,7 +124,7 @@ export default function StockSearch({ autoFocus = false }) {
               {results.map((r) => (
                 <li key={`${r.market}:${r.ticker}`}>
                   <button type="button" onClick={() => openStock(r)}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-indigo-50">
+                    className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-none">
                     <span>
                       <span className="font-medium">{r.ticker}</span>
                       <span className="ml-2 text-sm text-slate-600">{r.name}</span>

@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApiErrorHandler } from '../auth/useApiErrorHandler'
 import { MARKETS, TICKER_PATTERN } from '../constants'
+import Loading from './Loading'
 import { Alert, Button, Card, fieldBaseClass } from './ui'
 
 export default function WatchlistCard() {
@@ -88,7 +89,7 @@ export default function WatchlistCard() {
       <div className="mt-3"><Alert>{error}</Alert></div>
 
       {stocks === null ? (
-        <p className="mt-3 text-sm text-slate-500">Loading…</p>
+        <div className="mt-3"><Loading /></div>
       ) : stocks.length === 0 ? (
         <p className="mt-3 text-sm text-slate-500">Your watchlist is empty.</p>
       ) : (

@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { formatLarge, formatNumber, formatPercent } from '../../utils/format'
 import Plot from '../charts/Plot'
+import Loading from '../Loading'
 import { Alert, Card } from '../ui'
 import { AboutCard, Badge, FindingsCard, IssuesCard } from './common'
 import { SIGNAL_STYLE } from './styles'
@@ -117,7 +118,7 @@ function PeerTable({ peers }) {
 export default function FundamentalPanel({ market, ticker, taskId }) {
   const { data: result, error, loading } = useAnalysis('fundamental', { market, ticker, taskId })
 
-  if (loading) return <p className="text-sm text-slate-500">{taskId ? 'Loading the saved analysis…' : 'Running the fundamental analysis agent…'}</p>
+  if (loading) return <Loading lines={5}>{taskId ? 'Loading the saved analysis…' : 'Running the fundamental analysis agent…'}</Loading>
   if (error) return <Alert>{error}</Alert>
   if (result.status !== 'success') {
     return <Card title="Fundamental analysis"><Alert>{result.summary}</Alert></Card>

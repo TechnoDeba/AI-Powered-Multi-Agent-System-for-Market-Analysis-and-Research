@@ -7,6 +7,15 @@ export const TASK_STATUS = {
   failed: { text: 'Failed', style: 'bg-red-100 text-red-700' },
 }
 
+const GOOD = 'text-emerald-700'
+const BAD = 'text-red-700'
+const MIDDLE = 'text-amber-700'
+export const VERDICT_TONE = {
+  strong: GOOD, upward: GOOD, positive: GOOD, low: GOOD,
+  weak: BAD, downward: BAD, negative: BAD, high: BAD,
+  mixed: MIDDLE, moderate: MIDDLE,
+}
+
 export const AGENT_NAMES = {
   fundamental: 'Fundamental analysis',
   technical: 'Technical analysis',

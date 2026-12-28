@@ -4,9 +4,11 @@ import PreferencesCard from '../components/PreferencesCard'
 import NewResearchCard from '../components/research/NewResearchCard'
 import ResearchHistoryCard from '../components/ResearchHistoryCard'
 import WatchlistCard from '../components/WatchlistCard'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useResearchHistory } from '../hooks/useResearchHistory'
 
 export default function WorkspacePage() {
+  usePageTitle('Dashboard')
   const { page, error } = useResearchHistory({ limit: 5 })
   const version = page && page.items.map((task) => `${task.task_id}${task.status}`).join()
 

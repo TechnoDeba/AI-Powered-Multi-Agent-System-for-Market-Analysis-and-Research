@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { changeClass, formatNumber, formatPercent, formatPrice } from '../../utils/format'
 import Plot from '../charts/Plot'
+import Loading from '../Loading'
 import { Alert, Card } from '../ui'
 import { AboutCard, Badge, FindingsCard, IssuesCard } from './common'
 import { SIGNAL_STYLE } from './styles'
@@ -69,7 +70,7 @@ export default function TechnicalPanel({ market, ticker, period, taskId }) {
   const [shown, setShown] = useState(['sma50', 'sma200'])
   const { data: result, error, loading } = useAnalysis('technical', { market, ticker, period, taskId })
 
-  if (loading) return <p className="text-sm text-slate-500">{taskId ? 'Loading the saved analysis…' : 'Running the technical analysis agent…'}</p>
+  if (loading) return <Loading lines={5}>{taskId ? 'Loading the saved analysis…' : 'Running the technical analysis agent…'}</Loading>
   if (error) return <Alert>{error}</Alert>
   if (result.status !== 'success') return <Card title="Technical analysis"><Alert>{result.summary}</Alert></Card>
 

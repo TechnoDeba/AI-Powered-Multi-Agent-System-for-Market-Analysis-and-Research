@@ -1,1 +1,23 @@
 @import "tailwindcss";
+
+@theme {
+  --animate-appear: appear 0.25s ease-out;
+
+  @keyframes appear {
+    from { opacity: 0; transform: translateY(4px); }
+  }
+}
+
+@layer base {
+  button:not(:disabled), select, summary { cursor: pointer; }
+
+  /* A visible outline for people who move with the keyboard. */
+  a:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--color-indigo-500);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation: none !important; transition: none !important; }
+  }
+}

@@ -7,6 +7,7 @@ import { useReportDownload } from '../../hooks/useReportDownload'
 import { formatDateTime } from '../../utils/format'
 import { KindBadge } from '../analysis/common'
 import Plot from '../charts/Plot'
+import Loading from '../Loading'
 import { Alert, Button, Card } from '../ui'
 
 const TEXT_STYLE = { positive: 'text-emerald-800', negative: 'text-red-700', neutral: 'text-slate-700' }
@@ -61,7 +62,7 @@ function ReportChart({ chart, currency }) {
 
 function ReportSection({ section, report }) {
   return (
-    <Card title={section.title}>
+    <Card id={`section-${section.key}`} title={section.title}>
       {section.status === 'unavailable' ? (
         <p className="text-sm text-amber-800">Not available in this report. {section.claims[0]?.text}</p>
       ) : (
@@ -81,12 +82,24 @@ function ReportSection({ section, report }) {
   )
 }
 
+// Jumps to a part of the report. The report is long, so nobody should have to scroll to find a section.
+function Contents({ sections }) {
+  const entries = [...sections.map((s) => [s.key, s.title]), ['limitations', 'Limitations'], ['sources', 'Sources']]
+  return (
+    <nav aria-label="Report contents" className="flex flex-wrap gap-2 text-xs">
+      {entries.map(([key, title]) => (
+        <a key={key} href={`#section-${key}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700">{title}</a>
+      ))}
+    </nav>
+  )
+}
+
 export default function ReportView({ taskId }) {
   const { token } = useAuth()
   const { data: report, error, loading } = useApiData(`report/${taskId}`, () => api.getReport(token, taskId))
   const { download, busy, error: downloadError } = useReportDownload()
 
-  if (loading) return <p className="text-sm text-slate-500">Loading the report…</p>
+  if (loading) return <Loading lines={6}>Loading the report…</Loading>
   if (error) return <Alert>{error}</Alert>
   const { quality } = report
 
@@ -110,9 +123,11 @@ export default function ReportView({ taskId }) {
         </p>
       </Card>
 
+      <Contents sections={report.sections} />
+
       {report.sections.map((section) => <ReportSection key={section.key} section={section} report={report} />)}
 
-      <Card title="Data limitations and uncertainty">
+      <Card id="section-limitations" title="Data limitations and uncertainty">
         {report.gaps.length > 0 && (
           <ul className="mb-3 list-disc space-y-1 pl-5 text-sm text-amber-800" aria-label="Gaps in this run">
             {report.gaps.map((text) => <li key={text}>{text}</li>)}
@@ -123,10 +138,10 @@ export default function ReportView({ taskId }) {
         </ul>
       </Card>
 
-      <Card title="Sources">
+      <Card id="section-sources" title="Sources">
         <ol className="space-y-1.5 text-sm" aria-label="Sources">
           {report.sources.map((s) => (
-            <li key={s.id} id={`source-${s.id}`} className="flex scroll-mt-24 gap-2 rounded target:bg-amber-100">
+            <li key={s.id} id={`source-${s.id}`} className="flex scroll-mt-4 gap-2 lg:scroll-mt-24 rounded target:bg-amber-100">
               <span className="w-8 shrink-0 text-right tabular-nums text-slate-500">[{s.id}]</span>
               <span>
                 {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-indigo-700 hover:underline">{s.title}</a> : s.title}

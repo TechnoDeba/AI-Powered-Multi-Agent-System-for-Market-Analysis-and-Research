@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { changeClass, formatNumber, formatPercent, formatPrice } from '../../utils/format'
 import Plot from '../charts/Plot'
+import Loading from '../Loading'
 import { Alert, Card } from '../ui'
 import { AboutCard, Badge, FindingsCard, IssuesCard } from './common'
 import { SIGNAL_STYLE } from './styles'
@@ -85,7 +86,7 @@ function ReturnsHistogram({ returns, varValue }) {
 export default function RiskPanel({ market, ticker, period, taskId }) {
   const { data: result, error, loading } = useAnalysis('risk', { market, ticker, period, taskId })
 
-  if (loading) return <p className="text-sm text-slate-500">{taskId ? 'Loading the saved analysis…' : 'Running the risk agent (it also runs the fundamental, technical and news agents)…'}</p>
+  if (loading) return <Loading lines={5}>{taskId ? 'Loading the saved analysis…' : 'Running the risk agent (it also runs the fundamental, technical and news agents)…'}</Loading>
   if (error) return <Alert>{error}</Alert>
   if (result.status !== 'success') {
     return (

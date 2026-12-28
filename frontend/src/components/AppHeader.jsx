@@ -8,9 +8,9 @@ export default function AppHeader() {
   const { user, logout } = useAuth()
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
-        <Link to="/" className="font-semibold text-slate-900">Stock Research Analyst</Link>
+    <header className="top-0 z-30 lg:sticky border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 lg:flex-nowrap">
+        <Link to="/" className="shrink-0 font-semibold text-slate-900">Stock Research Analyst</Link>
         <nav className="flex gap-1 text-sm" aria-label="Main">
           {[['/', 'Dashboard'], ['/history', 'History']].map(([to, label]) => (
             <NavLink key={to} to={to} end
@@ -19,11 +19,11 @@ export default function AppHeader() {
             </NavLink>
           ))}
         </nav>
-        <div className="order-3 w-full md:order-2 md:w-auto md:flex-1">
+        <div className="order-3 w-full lg:order-2 lg:w-auto lg:min-w-0 lg:flex-1">
           <StockSearch />
         </div>
-        <div className="order-2 ml-auto flex items-center gap-3 text-sm md:order-3">
-          <span className="hidden text-slate-600 sm:inline">{user.email}</span>
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-3 text-sm lg:order-3">
+          <span title={user.email} className="hidden max-w-44 truncate text-slate-600 sm:inline">{user.email}</span>
           <Button variant="secondary" onClick={logout}>Sign out</Button>
         </div>
       </div>

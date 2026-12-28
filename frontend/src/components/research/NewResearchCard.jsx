@@ -39,10 +39,11 @@ export default function NewResearchCard() {
       <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
         Try:
         {EXAMPLES.map((text) => (
-          <button key={text} type="button" onClick={() => setQuery(text)}
+          <button key={text} type="button" disabled={busy} onClick={() => setQuery(text)}
             className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700 hover:bg-slate-200">{text}</button>
         ))}
       </p>
+      {busy && <p className="mt-3 text-sm text-slate-600">The agents are starting. This takes a few seconds.</p>}
       <div className="mt-3"><Alert>{error}</Alert></div>
     </Card>
   )

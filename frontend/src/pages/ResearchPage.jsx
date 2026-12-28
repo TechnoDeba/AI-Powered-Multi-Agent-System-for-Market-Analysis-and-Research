@@ -9,11 +9,16 @@ import NewsPanel from '../components/analysis/NewsPanel'
 import RiskPanel from '../components/analysis/RiskPanel'
 import TechnicalPanel from '../components/analysis/TechnicalPanel'
 import AppHeader from '../components/AppHeader'
+import Loading from '../components/Loading'
 import ReportView from '../components/report/ReportView'
 import ProgressCard from '../components/research/ProgressCard'
 import { TASK_STATUS } from '../components/research/status'
+import VerdictCards from '../components/research/VerdictCards'
+import Tabs from '../components/Tabs'
 import { Alert, Button, Card } from '../components/ui'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { isActive, useResearchTask } from '../hooks/useResearchTask'
+import { useTabInAddress } from '../hooks/useTabInAddress'
 import { formatDateTime } from '../utils/format'
 
 const PANELS = {
@@ -41,10 +46,13 @@ export default function ResearchPage() {
   const { task, error } = useResearchTask(token, taskId)
   const [actionError, setActionError] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const [chosenTab, setChosenTab] = useState(null)
+  const [starting, setStarting] = useState(false)
+  const [chosenTab, setChosenTab] = useTabInAddress()
+  usePageTitle(task ? `Research on ${task.ticker}` : 'Research')
 
   async function runAgain() {
     setActionError('')
+    setStarting(true)
     try {
       const started = await api.startResearch(token, {
         ticker: task.ticker, market: task.market, period: task.requested_period,
@@ -53,6 +61,8 @@ export default function ResearchPage() {
       navigate(`/research/${started.task_id}`)
     } catch (err) {
       setActionError(handleError(err))
+    } finally {
+      setStarting(false)
     }
   }
 
@@ -78,7 +88,7 @@ export default function ResearchPage() {
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         <Link to="/" className="text-sm text-indigo-600 hover:underline">← Dashboard</Link>
         <Alert>{error || actionError}</Alert>
-        {!task && !error && <p className="text-sm text-slate-500">Loading research…</p>}
+        {!task && !error && <Loading>Loading research…</Loading>}
 
         {task && (
           <>
@@ -93,7 +103,7 @@ export default function ResearchPage() {
               </div>
               {!isActive(task) && (
                 <div className="flex gap-2">
-                  <Button variant="secondary" onClick={runAgain}>Run again</Button>
+                  <Button variant="secondary" onClick={runAgain} disabled={starting}>{starting ? 'Starting…' : 'Run again'}</Button>
                   {confirming ? (
                     <>
                       <Button variant="danger" onClick={remove}>Delete for good</Button>
@@ -110,16 +120,12 @@ export default function ResearchPage() {
               <p className="text-sm text-slate-600">{task.trace.request.notes.join(' ')}</p>
             )}
 
-            {tabs.length > 0 && (
-              <div role="tablist" aria-label="Research results" className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 text-sm">
-                {tabs.map((t) => (
-                  <button key={t.key} role="tab" type="button" aria-selected={tab === t.key} onClick={() => setChosenTab(t.key)}
-                    className={`rounded-md px-4 py-1.5 ${tab === t.key ? 'bg-white font-medium shadow-sm' : 'text-slate-600'}`}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+            {!isActive(task) && task.verdicts && (
+              <VerdictCards verdicts={task.verdicts} agents={task.trace?.request.agents ?? Object.keys(PANELS)}
+                openable={tabs.map((t) => t.key)} onOpen={setChosenTab} />
             )}
+
+            {tabs.length > 0 && <Tabs label="Research results" tabs={tabs} active={tab} onChange={setChosenTab} />}
 
             {tab === 'report' && <ReportView taskId={task.task_id} />}
             {tab === 'progress' && <ProgressCard task={task} />}

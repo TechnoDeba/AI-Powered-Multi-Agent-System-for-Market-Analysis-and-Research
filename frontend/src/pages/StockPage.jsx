@@ -10,13 +10,17 @@ import RiskPanel from '../components/analysis/RiskPanel'
 import TechnicalPanel from '../components/analysis/TechnicalPanel'
 import AppHeader from '../components/AppHeader'
 import PriceChart from '../components/charts/PriceChart'
+import Loading from '../components/Loading'
 import CompanyProfileCard from '../components/stock/CompanyProfileCard'
 import DataQualityCard from '../components/stock/DataQualityCard'
 import FinancialStatementsCard from '../components/stock/FinancialStatementsCard'
 import SourceNote from '../components/stock/SourceNote'
+import Tabs from '../components/Tabs'
 import { Alert, Button, Card } from '../components/ui'
 import { ANALYSIS_PERIODS } from '../constants'
 import { useApiData } from '../hooks/useApiData'
+import { usePageTitle } from '../hooks/usePageTitle'
+import { useTabInAddress } from '../hooks/useTabInAddress'
 import { changeClass, formatLarge, formatPercent, formatPrice } from '../utils/format'
 
 const TABS = [
@@ -45,7 +49,10 @@ export default function StockPage() {
   const stockKey = `${market}/${ticker}`
 
   const [chosenPeriod, setChosenPeriod] = useState(null)
-  const [tab, setTab] = useState('overview')
+  const [starting, setStarting] = useState(false)
+  const [tabInAddress, setTab] = useTabInAddress()
+  const tab = TABS.some((t) => t.key === tabInAddress) ? tabInAddress : 'overview'
+  usePageTitle(ticker)
   const [watchMessage, setWatchMessage] = useState({ stockKey: null })
 
   // The default analysis period comes from the user's preferences (Module 1).
@@ -66,11 +73,13 @@ export default function StockPage() {
   const currency = history?.currency ?? profile?.currency
 
   async function startResearch() {
+    setStarting(true)
     try {
       const task = await api.startResearch(token, { ticker, market, period })
       navigate(`/research/${task.task_id}`)
     } catch (err) {
       setWatchMessage({ stockKey, kind: 'error', text: handleError(err) })
+      setStarting(false)
     }
   }
 
@@ -126,15 +135,8 @@ export default function StockPage() {
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label="Stock sections" className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
-            {TABS.map((t) => (
-              <button key={t.key} role="tab" type="button" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-                className={`rounded-md px-4 py-1.5 ${tab === t.key ? 'bg-white font-medium shadow-sm' : 'text-slate-600'}`}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
+          <Tabs label="Stock sections" tabs={TABS} active={tab} onChange={setTab} />
+          <div className="flex flex-wrap items-center gap-2">
             <div aria-label="Analysis period" className={`flex gap-1 text-sm ${tab === 'fundamentals' || tab === 'news' ? 'invisible' : ''}`}>
               {ANALYSIS_PERIODS.map((p) => (
                 <button key={p.value} type="button" onClick={() => setChosenPeriod(p.value)} aria-pressed={period === p.value}
@@ -144,7 +146,7 @@ export default function StockPage() {
               ))}
             </div>
             <Button variant="secondary" onClick={addToWatchlist}>+ Watchlist</Button>
-            <Button onClick={startResearch} disabled={!period}>Run full research</Button>
+            <Button onClick={startResearch} disabled={!period || starting}>{starting ? 'Starting…' : 'Run full research'}</Button>
           </div>
         </div>
         {watchMessage.stockKey === stockKey && <Alert kind={watchMessage.kind}>{watchMessage.text}</Alert>}
@@ -161,7 +163,7 @@ export default function StockPage() {
                 ) : historyState.error ? (
                   <Alert>{historyState.error}</Alert>
                 ) : (
-                  <p className="text-sm text-slate-500">Loading prices…</p>
+                  <Loading lines={8}>Loading prices…</Loading>
                 )}
               </Card>
               {financials && <FinancialStatementsCard financials={financials} />}

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useAnalysis } from '../../hooks/useAnalysis'
 import { formatDateTime, formatNumber } from '../../utils/format'
 import Plot from '../charts/Plot'
+import Loading from '../Loading'
 import { Alert, Card } from '../ui'
 import { AboutCard, Badge, FindingsCard, IssuesCard } from './common'
 import { SIGNAL_STYLE } from './styles'
@@ -108,7 +109,7 @@ export default function NewsPanel({ market, ticker, taskId }) {
   const [filter, setFilter] = useState('all')
   const { data: result, error, loading } = useAnalysis('news', { market, ticker, taskId })
 
-  if (loading) return <p className="text-sm text-slate-500">{taskId ? 'Loading the saved analysis…' : 'Running the news and sentiment agent…'}</p>
+  if (loading) return <Loading lines={5}>{taskId ? 'Loading the saved analysis…' : 'Running the news and sentiment agent…'}</Loading>
   if (error) return <Alert>{error}</Alert>
   if (result.status !== 'success') {
     return (

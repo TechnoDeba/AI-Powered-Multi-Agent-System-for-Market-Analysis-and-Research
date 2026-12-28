@@ -120,6 +120,7 @@ export function researchTask(status) {
   return {
     task_id: 7, ticker: 'INFY', market: 'NSE', requested_period: '6M', status, created_at: '2026-12-23T10:00:00Z',
     completed_at: status === 'completed' || status === 'partial' ? '2026-12-23T10:00:05Z' : null, has_report: false,
+    verdicts: { fundamental: status === 'completed' ? 'strong' : null, technical: 'downward', news: 'neutral', risk_level: 'moderate', risk_score: 43 },
     agents: done, pending_agents: status === 'pending' || status === 'running' ? names.filter((n) => !finished.includes(n)) : [],
     trace: status === 'pending' ? null : {
       request: { ticker: 'INFY', market: 'NSE', company_name: 'Infosys Limited', period: '6M', agents: names, notes: ["'Infosys' was matched to Infosys Limited (INFY on NSE)."] },

@@ -3,20 +3,11 @@ import { Link } from 'react-router-dom'
 import { useReportDownload } from '../../hooks/useReportDownload'
 import { formatDateTime } from '../../utils/format'
 import { Alert } from '../ui'
-import { TASK_STATUS } from './status'
-
-const GOOD = 'text-emerald-700'
-const BAD = 'text-red-700'
-const MIDDLE = 'text-amber-700'
-const TONE = {
-  strong: GOOD, upward: GOOD, positive: GOOD, low: GOOD,
-  weak: BAD, downward: BAD, negative: BAD, high: BAD,
-  mixed: MIDDLE, moderate: MIDDLE,
-}
+import { TASK_STATUS, VERDICT_TONE } from './status'
 
 function Verdict({ value, extra }) {
   if (!value) return <span className="text-slate-400">–</span>
-  return <span className={TONE[value] ?? 'text-slate-600'}>{value.replaceAll('_', ' ')}{extra}</span>
+  return <span className={VERDICT_TONE[value] ?? 'text-slate-600'}>{value.replaceAll('_', ' ')}{extra}</span>
 }
 
 const HEADINGS = ['Stock', 'Status', 'Fundamentals', 'Trend', 'News', 'Risk', 'Requested', 'Export']
@@ -35,7 +26,7 @@ export default function ResearchTable({ items }) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {items.map((task) => (
-              <tr key={task.task_id} className="align-top">
+              <tr key={task.task_id} className="align-top transition-colors hover:bg-slate-50">
                 <td className="min-w-40 py-2.5 pr-4">
                   <Link to={`/research/${task.task_id}`} className="font-medium text-indigo-700 hover:underline">{task.ticker}</Link>
                   <span className="ml-2 text-xs text-slate-500">{task.market} · {task.requested_period}</span>

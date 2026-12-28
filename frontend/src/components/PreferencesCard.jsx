@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApiErrorHandler } from '../auth/useApiErrorHandler'
 import { ANALYSIS_PERIODS, MARKETS } from '../constants'
+import Loading from './Loading'
 import { Alert, Button, Card, Field, inputClass } from './ui'
 
 export default function PreferencesCard() {
@@ -49,7 +50,7 @@ export default function PreferencesCard() {
   return (
     <Card title="Preferences" description="Defaults used when you start new research.">
       {!form ? (
-        error ? <Alert>{error}</Alert> : <p className="text-sm text-slate-500">Loading…</p>
+        error ? <Alert>{error}</Alert> : <Loading />
       ) : (
         <form onSubmit={handleSave} className="space-y-4">
           <Field label="Default market" id="default-market">

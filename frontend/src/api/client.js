@@ -1,7 +1,8 @@
 // Small wrapper around fetch() that talks to the FastAPI backend.
 // Every function returns parsed JSON or throws an ApiError with a readable message.
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
+// In production the website and the API share one address, so a path is enough.
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? '/api/v1' : 'http://localhost:8000/api/v1')
 
 export class ApiError extends Error {
   constructor(message, status) {

@@ -1,15 +1,18 @@
 import { useSearchParams } from 'react-router-dom'
 
 import AppHeader from '../components/AppHeader'
+import Loading from '../components/Loading'
 import ResearchTable from '../components/research/ResearchTable'
 import { TASK_STATUS } from '../components/research/status'
 import { Alert, Button, Card, fieldBaseClass } from '../components/ui'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useResearchHistory } from '../hooks/useResearchHistory'
 
 const PAGE_SIZE = 20
 
 // The filters live in the address, so a filtered list can be bookmarked and the back button works.
 export default function HistoryPage() {
+  usePageTitle('Research history')
   const [params, setParams] = useSearchParams()
   const ticker = params.get('q') ?? ''
   const status = params.get('status') ?? ''
@@ -51,7 +54,7 @@ export default function HistoryPage() {
           </div>
 
           <Alert>{error}</Alert>
-          {!page && !error && <p className="text-sm text-slate-500">Loading…</p>}
+          {!page && !error && <Loading lines={8} />}
           {page?.items.length === 0 && (
             <p className="text-sm text-slate-500">{filtered ? 'No run matches these filters.' : 'No research yet.'}</p>
           )}

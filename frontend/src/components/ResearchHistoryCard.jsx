@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import Loading from './Loading'
 import ResearchTable from './research/ResearchTable'
 import { Alert, Card } from './ui'
 
@@ -8,7 +9,7 @@ export default function ResearchHistoryCard({ page, error }) {
   return (
     <Card title="Recent research" description="Your latest runs and what each agent concluded.">
       <Alert>{error}</Alert>
-      {!page && !error && <p className="text-sm text-slate-500">Loading…</p>}
+      {!page && !error && <Loading />}
       {page?.total === 0 && (
         <p className="text-sm text-slate-500">
           No research yet. Start one above, or press "Research" next to a stock in your watchlist.
