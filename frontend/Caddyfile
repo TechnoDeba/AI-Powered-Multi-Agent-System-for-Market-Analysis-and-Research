@@ -1,0 +1,29 @@
+# SITE_ADDRESS is a domain name. Caddy gets the HTTPS certificate for it, renews it
+# and sends http:// visitors to https://. For "localhost" it makes its own certificate.
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+
+	@backend path /api/* /health /docs /openapi.json
+	handle @backend {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		# Pages such as /history exist only in the React app.
+		try_files {path} /index.html
+		file_server
+
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy no-referrer
+			# Plotly writes inline styles and draws its image export from data: and blob: addresses.
+			Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+			-Server
+		}
+	}
+}

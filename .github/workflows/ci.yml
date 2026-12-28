@@ -60,3 +60,19 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # Builds the production images, starts the whole system and checks it from the outside.
+  deployment:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Settings for this run only
+        run: |
+          echo "SITE_ADDRESS=localhost" > .env.production
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env.production
+          echo "JWT_SECRET_KEY=$(openssl rand -hex 32)" >> .env.production
+      - run: docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build --wait
+      - run: python3 scripts/smoke_test.py https://localhost --own-certificate
+      - if: failure()
+        run: docker compose --env-file .env.production -f docker-compose.prod.yml logs

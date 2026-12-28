@@ -1,0 +1,63 @@
+# The whole system on one server: database, API and website with HTTPS.
+#
+#   1. copy .env.production.example to .env.production and fill it in
+#   2. docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#
+# Only the website is reachable from outside. The API and the database are not.
+name: stock-research
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: stockapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env.production}
+      POSTGRES_DB: stock_research
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stockapp -d stock_research"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: backend
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://stockapp:${POSTGRES_PASSWORD}@db:5432/stock_research
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set it in .env.production}
+      CORS_ORIGINS: https://${SITE_ADDRESS:-localhost}
+      TRUST_PROXY: "true"
+      SEC_USER_AGENT: ${SEC_USER_AGENT:-StockResearchAnalyst/1.0 (student research project)}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build: frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  database:
+  certificates:
