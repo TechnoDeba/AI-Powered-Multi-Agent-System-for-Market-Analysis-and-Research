@@ -48,7 +48,7 @@ export default function PreferencesCard() {
   }
 
   return (
-    <Card title="Preferences" description="Defaults used when you start new research.">
+    <Card title="Preferences" description="Used when you do not say which market or how many months.">
       {!form ? (
         error ? <Alert>{error}</Alert> : <Loading />
       ) : (

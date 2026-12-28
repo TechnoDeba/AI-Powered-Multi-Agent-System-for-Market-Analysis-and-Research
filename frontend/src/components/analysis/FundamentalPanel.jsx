@@ -92,7 +92,7 @@ function PeerTable({ peers }) {
           </thead>
           <tbody>
             {peers.rows.map((row) => (
-              <tr key={row.ticker} className={`border-b border-slate-100 ${row.is_target ? 'bg-indigo-50 font-medium' : ''}`}>
+              <tr key={row.ticker} className={`border-b border-slate-100 ${row.is_target ? 'bg-brand-50 font-medium' : ''}`}>
                 <td className="py-1.5 pr-3">{row.ticker} <span className="text-xs font-normal text-slate-500">{row.name}</span></td>
                 {cols.map(([key, , unit]) => (
                   <td key={key} className="py-1.5 pl-3 text-right tabular-nums">
@@ -145,7 +145,7 @@ export default function FundamentalPanel({ market, ticker, taskId }) {
         )
       })}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Revenue and profit by year">
           <HistoryChart history={result.history} currency={result.currency} />
         </Card>
@@ -183,7 +183,7 @@ export default function FundamentalPanel({ market, ticker, taskId }) {
         <PeerTable peers={result.peers} />
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <FindingsCard findings={result.findings} />
         <div className="space-y-6">
           <IssuesCard issues={result.data_issues} />

@@ -28,7 +28,7 @@ export default function ResearchTable({ items }) {
             {items.map((task) => (
               <tr key={task.task_id} className="align-top transition-colors hover:bg-slate-50">
                 <td className="min-w-40 py-2.5 pr-4">
-                  <Link to={`/research/${task.task_id}`} className="font-medium text-indigo-700 hover:underline">{task.ticker}</Link>
+                  <Link to={`/research/${task.task_id}`} className="font-medium text-brand-700 hover:underline">{task.ticker}</Link>
                   <span className="ml-2 text-xs text-slate-500">{task.market} · {task.requested_period}</span>
                   {task.company_name && <span className="block text-xs text-slate-500">{task.company_name}</span>}
                 </td>

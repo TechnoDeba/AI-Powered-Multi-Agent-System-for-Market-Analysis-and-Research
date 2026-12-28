@@ -32,14 +32,14 @@ export default function CompanyProfileCard({ profile }) {
         <p className="mt-4 text-sm leading-relaxed text-slate-700">
           {long && !expanded ? `${description.slice(0, 320)}…` : description}
           {long && (
-            <button type="button" className="ml-1 text-indigo-600 hover:underline" onClick={() => setExpanded(!expanded)}>
+            <button type="button" className="ml-1 text-brand-600 hover:underline" onClick={() => setExpanded(!expanded)}>
               {expanded ? 'Show less' : 'Read more'}
             </button>
           )}
         </p>
       )}
       {profile.website && (
-        <a href={profile.website} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-indigo-600 hover:underline">
+        <a href={profile.website} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-brand-600 hover:underline">
           {profile.website}
         </a>
       )}

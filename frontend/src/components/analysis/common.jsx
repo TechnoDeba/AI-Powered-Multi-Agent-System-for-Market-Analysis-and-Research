@@ -5,9 +5,9 @@ import { Card } from '../ui'
 import { SIGNAL_STYLE } from './styles'
 
 const KIND_LABEL = {
-  fact: { text: 'FACT', style: 'bg-sky-100 text-sky-800' },
-  calculated: { text: 'CALC', style: 'bg-violet-100 text-violet-800' },
-  interpretation: { text: 'INTERP', style: 'bg-amber-100 text-amber-800' },
+  fact: { text: 'Fact', style: 'bg-sky-100 text-sky-800' },
+  calculated: { text: 'Calculated', style: 'bg-violet-100 text-violet-800' },
+  interpretation: { text: 'Interpretation', style: 'bg-amber-100 text-amber-800' },
 }
 
 export function Badge({ children, className = '' }) {
@@ -22,7 +22,7 @@ export function KindBadge({ kind }) {
 export function FindingsCard({ findings }) {
   if (!findings.length) return null
   return (
-    <Card title="Findings" description="FACT = taken from the data, CALC = calculated from it, INTERP = rule-based interpretation.">
+    <Card title="Findings" description="Fact: taken from the data. Calculated: worked out from it. Interpretation: a judgement by fixed rules.">
       <ul className="space-y-2 text-sm" aria-label="Findings">
         {findings.map((f, i) => (
           <li key={i} className="flex gap-2">

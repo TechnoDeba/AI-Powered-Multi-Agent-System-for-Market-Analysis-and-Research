@@ -10,11 +10,11 @@ export default function AppHeader() {
   return (
     <header className="top-0 z-30 lg:sticky border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 lg:flex-nowrap">
-        <Link to="/" className="shrink-0 font-semibold text-slate-900">Stock Research Analyst</Link>
+        <Link to="/" className="flex shrink-0 items-center gap-2 font-semibold text-slate-900"><img src="/favicon.svg" alt="" className="h-7 w-7" />Stock Research Analyst</Link>
         <nav className="flex gap-1 text-sm" aria-label="Main">
           {[['/', 'Dashboard'], ['/history', 'History']].map(([to, label]) => (
             <NavLink key={to} to={to} end
-              className={({ isActive }) => `rounded-md px-2.5 py-1 ${isActive ? 'bg-indigo-50 font-medium text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}>
+              className={({ isActive }) => `rounded-md px-2.5 py-1 ${isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-600 hover:bg-slate-100'}`}>
               {label}
             </NavLink>
           ))}

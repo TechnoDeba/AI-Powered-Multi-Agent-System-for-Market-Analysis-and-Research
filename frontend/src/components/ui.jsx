@@ -23,13 +23,13 @@ export function Field({ label, id, children }) {
 
 // Field styling without a width, so layouts can choose (full width, flexible, auto).
 export const fieldBaseClass =
-  'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200'
+  'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200'
 
 export const inputClass = `w-full ${fieldBaseClass}`
 
 export function Button({ children, variant = 'primary', className = '', ...props }) {
   const styles = {
-    primary: 'bg-indigo-600 text-white hover:bg-indigo-700',
+    primary: 'bg-brand-600 text-white hover:bg-brand-700',
     secondary: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
     danger: 'text-red-600 hover:bg-red-50',
   }

@@ -173,7 +173,7 @@ describe('Workspace', () => {
     installFakeBackend()
     storeValidSession()
     renderApp('/')
-    expect(await screen.findByText(/No research yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/No reports yet/)).toBeInTheDocument()
   })
 
   it('logs the user out when the server says the session expired', async () => {

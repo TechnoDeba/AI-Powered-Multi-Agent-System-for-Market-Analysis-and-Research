@@ -19,7 +19,7 @@ function Citations({ ids }) {
   return (
     <span className="ml-1 whitespace-nowrap text-xs text-slate-500">
       [{ids.map((id, i) => (
-        <span key={id}>{i > 0 && ', '}<a href={`#source-${id}`} aria-label={`Source ${id}`} className="text-indigo-600 hover:underline">{id}</a></span>
+        <span key={id}>{i > 0 && ', '}<a href={`#source-${id}`} aria-label={`Source ${id}`} className="text-brand-600 hover:underline">{id}</a></span>
       ))}]
     </span>
   )
@@ -88,7 +88,7 @@ function Contents({ sections }) {
   return (
     <nav aria-label="Report contents" className="flex flex-wrap gap-2 text-xs">
       {entries.map(([key, title]) => (
-        <a key={key} href={`#section-${key}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700">{title}</a>
+        <a key={key} href={`#section-${key}`} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-700 transition hover:border-brand-300 hover:text-brand-700">{title}</a>
       ))}
     </nav>
   )
@@ -144,7 +144,7 @@ export default function ReportView({ taskId }) {
             <li key={s.id} id={`source-${s.id}`} className="flex scroll-mt-4 gap-2 lg:scroll-mt-24 rounded target:bg-amber-100">
               <span className="w-8 shrink-0 text-right tabular-nums text-slate-500">[{s.id}]</span>
               <span>
-                {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-indigo-700 hover:underline">{s.title}</a> : s.title}
+                {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">{s.title}</a> : s.title}
                 <span className="block text-xs text-slate-500">
                   {SOURCE_KIND[s.kind]}{s.published_at && ` · published ${s.published_at.slice(0, 10)}`} · retrieved {formatDateTime(s.retrieved_at)}
                 </span>

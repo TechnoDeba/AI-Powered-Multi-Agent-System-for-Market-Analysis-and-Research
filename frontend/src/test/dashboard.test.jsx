@@ -32,8 +32,10 @@ describe('Dashboard', () => {
     expect(figures).toHaveTextContent('Stocks researched2')
     expect(figures).toHaveTextContent('With gaps or failed2')
 
-    expect(rows()[0]).toHaveTextContent(/INFY Limited.*Completed.*strong.*downward.*neutral.*moderate \(43\)/)
-    expect(within(rows()[2]).queryByRole('button')).not.toBeInTheDocument() // a failed run has nothing to export
+    const latest = within(screen.getByRole('list', { name: 'Latest reports' })).getAllByRole('listitem')
+    expect(latest[0]).toHaveTextContent(/INFY Limited.*Yes, strong.*Down.*Balanced.*Moderate risk/)
+    expect(latest[1]).toHaveTextContent('Completed with gaps')
+    expect(latest[2]).toHaveTextContent('Failed')
   })
 
   it('updates by itself when a run finishes', async () => {
@@ -42,7 +44,7 @@ describe('Dashboard', () => {
     state.afterHistory = () => { state.research = [historyItem(7, 'INFY')] }
     renderAt('/')
     expect(await screen.findByText('Running')).toBeInTheDocument()
-    expect(await screen.findByText('Completed', {}, { timeout: 5000 })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Running')).not.toBeInTheDocument(), { timeout: 5000 })
     await waitFor(() => expect(screen.getByLabelText('Research figures')).toHaveTextContent('Running now0'))
   }, 10000)
 
@@ -58,6 +60,15 @@ describe('Dashboard', () => {
 })
 
 describe('Research history page', () => {
+  it('compares the runs in a table', async () => {
+    const { state } = installFakeBackend()
+    state.research = [historyItem(2, 'INFY'), historyItem(1, 'TCS', { status: 'failed', has_report: false })]
+    renderAt('/history')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(rows()[0]).toHaveTextContent(/INFY Limited.*Completed.*strong.*downward.*neutral.*moderate \(43\)/)
+    expect(within(rows()[1]).queryByRole('button')).not.toBeInTheDocument() // a failed run has nothing to export
+  })
+
   it('filters by ticker, status and report', async () => {
     const { state } = installFakeBackend()
     state.research = [historyItem(3, 'INFY'), historyItem(2, 'TCS'), historyItem(1, 'TCS', { status: 'failed', has_report: false })]

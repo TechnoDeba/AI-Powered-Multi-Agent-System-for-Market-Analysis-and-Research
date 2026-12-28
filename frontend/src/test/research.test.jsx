@@ -21,8 +21,8 @@ describe('Research runs', () => {
     const user = userEvent.setup()
     renderAt('/')
 
-    await user.type(await screen.findByLabelText('Research request'), 'Analyse Infosys over 6 months')
-    await user.click(screen.getByRole('button', { name: 'Start research' }))
+    await user.type(await screen.findByLabelText('Company to research'), 'Analyse Infosys over 6 months')
+    await user.click(screen.getByRole('button', { name: 'Get the report' }))
     expect(state.requests).toContainEqual({ kind: 'research', query: 'Analyse Infosys over 6 months' })
 
     expect(await screen.findByRole('heading', { name: 'Research on Infosys Limited' })).toBeInTheDocument()
@@ -43,8 +43,8 @@ describe('Research runs', () => {
     installFakeBackend()
     const user = userEvent.setup()
     renderAt('/')
-    await user.type(await screen.findByLabelText('Research request'), 'nonsense')
-    await user.click(screen.getByRole('button', { name: 'Start research' }))
+    await user.type(await screen.findByLabelText('Company to research'), 'nonsense')
+    await user.click(screen.getByRole('button', { name: 'Get the report' }))
     expect(await screen.findByText("No listed company matches 'nonsense'")).toBeInTheDocument()
   })
 
@@ -53,7 +53,7 @@ describe('Research runs', () => {
     const user = userEvent.setup()
     renderAt('/stocks/NSE/INFY')
     await user.click(await screen.findByRole('button', { name: '3M' }))
-    await user.click(screen.getByRole('button', { name: 'Run full research' }))
+    await user.click(screen.getByRole('button', { name: 'Get the full report' }))
     expect(state.requests).toContainEqual({ kind: 'research', ticker: 'INFY', market: 'NSE', period: '3M' })
     expect(await screen.findByRole('status')).toHaveTextContent('Completed')
   })
@@ -69,7 +69,7 @@ describe('Research runs', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(state.deleted).toBeUndefined()
     await user.click(screen.getByRole('button', { name: 'Delete for good' }))
-    expect(await screen.findByRole('heading', { name: 'New research' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Which company/ })).toBeInTheDocument()
     expect(state.deleted).toBe('/research/7')
   })
 
@@ -112,7 +112,7 @@ describe('Research runs', () => {
     const { state } = installFakeBackend()
     state.research.push({ task_id: 7, ticker: 'INFY', market: 'NSE', requested_period: '6M', status: 'completed', created_at: '2026-12-23T10:00:00Z', completed_at: null })
     const { unmount } = renderAt('/')
-    expect(await screen.findByRole('link', { name: 'INFY' })).toHaveAttribute('href', '/research/7')
+    expect(await screen.findByRole('link', { name: /INFY/ })).toHaveAttribute('href', '/research/7')
     unmount()
     renderAt('/research/404')
     expect(await screen.findByRole('alert')).toHaveTextContent('Research task not found')

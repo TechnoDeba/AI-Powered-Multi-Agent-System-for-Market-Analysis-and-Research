@@ -99,7 +99,7 @@ export default function StockSearch({ autoFocus = false }) {
           ref={inputRef}
           type="search"
           aria-label="Search stocks"
-          placeholder="Company or ticker"
+          placeholder="Look up a price chart"
           className={`${fieldBaseClass} min-w-0 flex-1`}
           value={query}
           autoFocus={autoFocus}
@@ -124,7 +124,7 @@ export default function StockSearch({ autoFocus = false }) {
               {results.map((r) => (
                 <li key={`${r.market}:${r.ticker}`}>
                   <button type="button" onClick={() => openStock(r)}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-none">
+                    className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-brand-50 focus:bg-brand-50 focus:outline-none">
                     <span>
                       <span className="font-medium">{r.ticker}</span>
                       <span className="ml-2 text-sm text-slate-600">{r.name}</span>

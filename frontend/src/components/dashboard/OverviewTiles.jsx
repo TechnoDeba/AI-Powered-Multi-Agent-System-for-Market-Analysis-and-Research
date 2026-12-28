@@ -21,7 +21,7 @@ export default function OverviewTiles({ version }) {
       {tiles.map(({ label, value, to }) => (
         <div key={label} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <dt className="text-xs text-slate-500">
-            {to ? <Link to={to} className="hover:text-indigo-700 hover:underline">{label}</Link> : label}
+            {to ? <Link to={to} className="hover:text-brand-700 hover:underline">{label}</Link> : label}
           </dt>
           <dd className="mt-1 text-2xl font-semibold tabular-nums">{value ?? '–'}</dd>
         </div>

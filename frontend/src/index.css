@@ -1,6 +1,16 @@
 @import "tailwindcss";
 
 @theme {
+  --color-brand-50: #eff5fa;
+  --color-brand-100: #d9e7f3;
+  --color-brand-200: #b6d0e6;
+  --color-brand-300: #85afd4;
+  --color-brand-500: #2f76b5;
+  --color-brand-600: #155a96;
+  --color-brand-700: #0f4779;
+  --color-brand-800: #0d3a62;
+  --color-brand-900: #0b2c4a;
+
   --animate-appear: appear 0.25s ease-out;
 
   @keyframes appear {
@@ -13,7 +23,7 @@
 
   /* A visible outline for people who move with the keyboard. */
   a:focus-visible, button:focus-visible, summary:focus-visible {
-    outline: 2px solid var(--color-indigo-500);
+    outline: 2px solid var(--color-brand-500);
     outline-offset: 2px;
   }
 

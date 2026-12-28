@@ -1,5 +1,7 @@
 import { useRef } from 'react'
 
+import Icon from './icons'
+
 const STEP = { ArrowRight: 1, ArrowLeft: -1 }
 
 // A row of tabs. The arrow keys move between them, as in other applications.
@@ -21,8 +23,8 @@ export default function Tabs({ label, tabs, active, onChange }) {
       {tabs.map((t) => (
         <button key={t.key} role="tab" type="button" aria-selected={active === t.key} tabIndex={active === t.key ? 0 : -1}
           onClick={() => onChange(t.key)}
-          className={`shrink-0 rounded-md px-4 py-1.5 transition ${active === t.key ? 'bg-white font-medium shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
-          {t.label}
+          className={`flex shrink-0 items-center gap-2 rounded-md px-4 py-1.5 transition ${active === t.key ? 'bg-white font-medium shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+          {t.icon && <Icon name={t.icon} className="h-4 w-4" />}{t.label}
         </button>
       ))}
     </div>

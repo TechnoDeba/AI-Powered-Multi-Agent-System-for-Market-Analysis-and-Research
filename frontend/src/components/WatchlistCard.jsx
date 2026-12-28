@@ -74,7 +74,7 @@ export default function WatchlistCard() {
   return (
     <Card
       title="Watchlist"
-      description="Stocks you want to follow. Each ticker is checked against live market data before it is saved. Click a stock to open it."
+      description="Companies you want to keep an eye on. Add one by its stock symbol."
     >
       <form onSubmit={handleAdd} className="flex gap-2">
         <input aria-label="Ticker symbol" placeholder="e.g. RELIANCE" className={`${fieldBaseClass} min-w-0 flex-1 uppercase`}
@@ -98,7 +98,7 @@ export default function WatchlistCard() {
             <li key={stock.saved_stock_id} className="flex items-center justify-between py-2">
               <span>
                 <Link to={`/stocks/${stock.market}/${encodeURIComponent(stock.ticker)}`}
-                  className="font-medium text-indigo-700 hover:underline">{stock.ticker}</Link>
+                  className="font-medium text-brand-700 hover:underline">{stock.ticker}</Link>
                 <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{stock.market}</span>
               </span>
               <span className="flex gap-1">

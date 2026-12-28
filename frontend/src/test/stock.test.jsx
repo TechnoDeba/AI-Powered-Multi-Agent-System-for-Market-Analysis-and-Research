@@ -126,7 +126,7 @@ describe('Stock page (overview)', () => {
     expect(screen.getByRole('table', { name: 'Yearly figures' })).toHaveTextContent('FY2026')
     expect(screen.getByRole('img', { name: 'Revenue and net income by year' })).toBeInTheDocument()
     expect(screen.getByText('Assets differ from liabilities + equity.')).toBeInTheDocument()
-    expect(screen.getByText('INTERP')).toBeInTheDocument()
+    expect(screen.getByText('Interpretation')).toBeInTheDocument()
   })
 
   it('explains when fundamental analysis is unavailable', async () => {

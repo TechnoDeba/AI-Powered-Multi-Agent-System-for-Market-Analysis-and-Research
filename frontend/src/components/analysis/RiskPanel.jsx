@@ -115,7 +115,7 @@ export default function RiskPanel({ market, ticker, period, taskId }) {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="How the score is built" description="Each part gets 0-100 points by a fixed rule, then the parts are weighted.">
           <ul className="space-y-3" aria-label="Score components">
             {result.components.map((c) => (
@@ -176,7 +176,7 @@ export default function RiskPanel({ market, ticker, period, taskId }) {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Drawdown" description={result.drawdown.max_drawdown > 0
           ? `Worst fall −${formatPercent(result.drawdown.max_drawdown)} from ${result.drawdown.peak_date} to ${result.drawdown.trough_date}; ${result.drawdown.recovery_date ? `recovered on ${result.drawdown.recovery_date}` : 'not recovered yet'}.`
           : 'No fall from a previous high in this period.'}>
@@ -212,7 +212,7 @@ export default function RiskPanel({ market, ticker, period, taskId }) {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Risk factors" description="From the price history and from the other agents' findings.">
           {grouped.length === 0 ? (
             <p className="text-sm text-emerald-700">No specific risk factors found.</p>

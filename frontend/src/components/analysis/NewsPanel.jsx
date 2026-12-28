@@ -76,7 +76,7 @@ function Article({ article }) {
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <a href={article.url} target="_blank" rel="noreferrer" className="font-medium text-slate-900 hover:text-indigo-700 hover:underline">
+        <a href={article.url} target="_blank" rel="noreferrer" className="font-medium text-slate-900 hover:text-brand-700 hover:underline">
           {article.title}
         </a>
         <span className="flex shrink-0 gap-1">
@@ -93,7 +93,7 @@ function Article({ article }) {
       </p>
       {article.summary && <p className="mt-1 text-sm text-slate-700">{article.summary}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
-        {article.events.map((e) => <Badge key={e} className="bg-indigo-50 text-indigo-700">{e.replaceAll('_', ' ')}</Badge>)}
+        {article.events.map((e) => <Badge key={e} className="bg-brand-50 text-brand-700">{e.replaceAll('_', ' ')}</Badge>)}
         {article.uncertain && (
           <Badge className="bg-amber-100 text-amber-800">unconfirmed: “{article.uncertainty_terms.join('”, “')}”</Badge>
         )}
@@ -146,7 +146,7 @@ export default function NewsPanel({ market, ticker, taskId }) {
         </details>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Sentiment by day" description="Average score of the stories published each day.">
           {result.timeline.length ? <TimelineChart timeline={result.timeline} /> : <p className="text-sm text-slate-500">No dated news stories.</p>}
         </Card>
@@ -159,7 +159,7 @@ export default function NewsPanel({ market, ticker, taskId }) {
                 <li key={`${e.url}-${i}`} className="flex gap-2">
                   <span className="w-24 shrink-0 text-xs text-slate-500">{e.date}</span>
                   <span>
-                    <Badge className="mr-1 bg-indigo-50 text-indigo-700">{e.label}</Badge>
+                    <Badge className="mr-1 bg-brand-50 text-brand-700">{e.label}</Badge>
                     {e.kind === 'official' && <Badge className="mr-1 bg-sky-100 text-sky-800">official</Badge>}
                     {e.uncertain && <Badge className="mr-1 bg-amber-100 text-amber-800">unconfirmed</Badge>}
                     <a href={e.url} target="_blank" rel="noreferrer" className="hover:underline">{e.title}</a>
@@ -189,7 +189,7 @@ export default function NewsPanel({ market, ticker, taskId }) {
         <div role="tablist" aria-label="Filter stories" className="mb-2 flex flex-wrap gap-1 text-sm">
           {FILTERS.map((f) => (
             <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} onClick={() => setFilter(f.key)}
-              className={`rounded-md px-3 py-1 ${filter === f.key ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+              className={`rounded-md px-3 py-1 ${filter === f.key ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
               {f.label}
             </button>
           ))}
@@ -203,7 +203,7 @@ export default function NewsPanel({ market, ticker, taskId }) {
         )}
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <FindingsCard findings={result.findings} />
         <div className="space-y-6">
           <IssuesCard issues={result.data_issues} />

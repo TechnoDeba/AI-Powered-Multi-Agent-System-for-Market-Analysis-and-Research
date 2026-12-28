@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { isActive } from '../../hooks/useResearchTask'
 import { Card } from '../ui'
+import { AGENTS } from '../../agents'
+import Icon from '../icons'
 import { AGENT_NAMES } from './status'
 
 const MARK = {
@@ -29,7 +31,7 @@ function LiveProgress({ done, total, startedAt }) {
       </p>
       <div role="progressbar" aria-label="Research progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}
         className="h-2 overflow-hidden rounded-full bg-slate-100">
-        <div className="h-full rounded-full bg-indigo-600 transition-all duration-500" style={{ width: `${Math.max(5, (done / total) * 100)}%` }} />
+        <div className="h-full rounded-full bg-brand-600 transition-all duration-500" style={{ width: `${Math.max(5, (done / total) * 100)}%` }} />
       </div>
     </div>
   )
@@ -44,7 +46,8 @@ export default function ProgressCard({ task }) {
   const finished = task.agents.filter((run) => run.status !== 'failed').length
 
   return (
-    <Card title="How the research ran" description="Planned and checked by the Supervisor. Fundamental, technical and news run at the same time; risk uses their results.">
+    <Card title={active ? 'Four agents are looking for answers' : 'How the research ran'}
+      description={active ? 'Each one answers a different question. The page updates by itself.' : 'Planned and checked by the Supervisor. Fundamental, technical and news run at the same time; risk uses their results.'}>
       {active && <LiveProgress done={finished} total={steps.length} startedAt={task.created_at} />}
       <ol className="divide-y divide-slate-100" aria-label="Agent progress">
         {steps.map((step) => {
@@ -59,7 +62,8 @@ export default function ProgressCard({ task }) {
               <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold ${mark.style}`}>{mark.sign}</span>
               <div className="min-w-0 text-sm">
                 <p>
-                  <span className="font-medium">{AGENT_NAMES[step.agent]}</span>
+                  <Icon name={step.agent} className="mr-1.5 inline h-4 w-4 text-brand-600" />
+                  <span className="font-medium">{active ? AGENTS[step.agent].question : AGENT_NAMES[step.agent]}</span>
                   <span className="ml-2 text-slate-500">
                     {mark.text}
                     {run && ` · ${run.seconds.toFixed(1)} s`}

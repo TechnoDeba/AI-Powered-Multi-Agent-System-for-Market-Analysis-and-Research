@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
+import { inShort } from '../agents'
 import App from '../App'
 import { AuthProvider } from '../auth/AuthProvider'
 import ErrorBoundary from '../components/ErrorBoundary'
@@ -41,7 +42,7 @@ describe('Search with the keyboard', () => {
     await user.type(box, 'reliance')
     await screen.findByRole('list', { name: 'Search results' })
     await user.type(box, ' xyz{Enter}') // the list still shows the results for "reliance"
-    expect(screen.getByRole('heading', { name: 'New research' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Which company/ })).toBeInTheDocument()
 
     await user.clear(box)
     await user.type(box, 'apple')
@@ -51,6 +52,36 @@ describe('Search with the keyboard', () => {
   })
 })
 
+describe('A first visit', () => {
+  it('asks one question and starts with a single click', async () => {
+    const { state } = installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Which company do you want to understand?')
+    expect(screen.getByRole('list', { name: 'Questions every report answers' })).toHaveTextContent('Is the business healthy?')
+    expect(screen.queryByLabelText('Research figures')).not.toBeInTheDocument() // five zeros help nobody
+    await user.click(screen.getByRole('button', { name: 'Infosys' }))
+    expect(state.requests).toContainEqual({ kind: 'research', ticker: 'INFY', market: 'NSE' })
+    expect(await screen.findByRole('heading', { name: 'Research on Infosys Limited' })).toBeInTheDocument()
+  })
+
+  it('says what to do when the field is empty', async () => {
+    const { state } = installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/')
+    await user.click(await screen.findByRole('button', { name: 'Get the report' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Type the name of a company first')
+    expect(state.requests.some((r) => r.kind === 'research')).toBe(false)
+  })
+})
+
+it('puts the verdicts into one sentence', () => {
+  expect(inShort({ fundamental: 'strong', technical: 'mixed', news: 'neutral', risk_level: 'low' }))
+    .toBe('The business looks healthy, the price has no clear direction, recent news is balanced and the risk is low.')
+  expect(inShort({ fundamental: null, technical: 'insufficient_data', news: null, risk_level: 'high' })).toBe('The risk is high.')
+  expect(inShort({})).toBe('')
+})
+
 describe('A finished run', () => {
   it('shows every verdict and opens the analysis behind it', async () => {
     const { state } = installFakeBackend()
@@ -58,8 +89,8 @@ describe('A finished run', () => {
     const user = userEvent.setup()
     renderAt('/research/7')
     const cards = await screen.findByRole('list', { name: 'Agent verdicts' })
-    expect(cards).toHaveTextContent(/strong.*downward.*neutral.*moderate.*43\/100/)
-    await user.click(within(cards).getByRole('button', { name: /Risk/ }))
+    expect(cards).toHaveTextContent(/Yes, strong.*Down.*Balanced.*Moderate risk.*43\/100/)
+    await user.click(within(cards).getByRole('button', { name: /How risky/ }))
     expect(screen.getByRole('tab', { name: 'Risk' })).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -68,7 +99,7 @@ describe('A finished run', () => {
     state.stages = ['partial']
     renderAt('/research/7')
     const cards = await screen.findByRole('list', { name: 'Agent verdicts' })
-    expect(within(cards).getByRole('button', { name: /Fundamentals.*not available/ })).toBeDisabled()
+    expect(within(cards).getByRole('button', { name: /business healthy.*Not available/ })).toBeDisabled()
   })
 
   it('opens the tab named in the address, and the arrow keys change it', async () => {

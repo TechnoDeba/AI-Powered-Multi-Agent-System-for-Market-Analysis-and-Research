@@ -17,10 +17,10 @@ export default function WorkspacePage() {
       <AppHeader />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-        <OverviewTiles version={version} />
         <NewResearchCard />
         <ResearchHistoryCard page={page} error={error} />
-        <div className="grid gap-6 md:grid-cols-2">
+        {page?.total > 0 && <OverviewTiles version={version} />}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <WatchlistCard />
           <PreferencesCard />
         </div>

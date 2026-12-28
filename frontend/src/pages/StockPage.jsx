@@ -8,6 +8,7 @@ import FundamentalPanel from '../components/analysis/FundamentalPanel'
 import NewsPanel from '../components/analysis/NewsPanel'
 import RiskPanel from '../components/analysis/RiskPanel'
 import TechnicalPanel from '../components/analysis/TechnicalPanel'
+import AgentIntro from '../components/AgentIntro'
 import AppHeader from '../components/AppHeader'
 import PriceChart from '../components/charts/PriceChart'
 import Loading from '../components/Loading'
@@ -25,10 +26,10 @@ import { changeClass, formatLarge, formatPercent, formatPrice } from '../utils/f
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
-  { key: 'fundamentals', label: 'Fundamentals' },
-  { key: 'technical', label: 'Technical' },
-  { key: 'news', label: 'News' },
-  { key: 'risk', label: 'Risk' },
+  { key: 'fundamentals', label: 'Fundamentals', icon: 'fundamental' },
+  { key: 'technical', label: 'Technical', icon: 'technical' },
+  { key: 'news', label: 'News', icon: 'news' },
+  { key: 'risk', label: 'Risk', icon: 'risk' },
 ]
 
 function periodStats(bars) {
@@ -99,7 +100,7 @@ export default function StockPage() {
         <AppHeader />
         <main className="mx-auto max-w-6xl px-4 py-8">
           <Alert>{error}</Alert>
-          <Link to="/" className="mt-4 inline-block text-sm text-indigo-600 hover:underline">← Back to the dashboard</Link>
+          <Link to="/" className="mt-4 inline-block text-sm text-brand-600 hover:underline">← Back to the dashboard</Link>
         </main>
       </div>
     )
@@ -109,7 +110,7 @@ export default function StockPage() {
     <div className="min-h-screen">
       <AppHeader />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        <p className="flex justify-between text-sm text-indigo-600">
+        <p className="flex justify-between text-sm text-brand-600">
           <Link to="/" className="hover:underline">← Dashboard</Link>
           <Link to={`/history?q=${encodeURIComponent(ticker)}`} className="hover:underline">Earlier research on {ticker} →</Link>
         </p>
@@ -140,19 +141,19 @@ export default function StockPage() {
             <div aria-label="Analysis period" className={`flex gap-1 text-sm ${tab === 'fundamentals' || tab === 'news' ? 'invisible' : ''}`}>
               {ANALYSIS_PERIODS.map((p) => (
                 <button key={p.value} type="button" onClick={() => setChosenPeriod(p.value)} aria-pressed={period === p.value}
-                  className={`rounded-md px-2.5 py-1 ${period === p.value ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                  className={`rounded-md px-2.5 py-1 ${period === p.value ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                   {p.value}
                 </button>
               ))}
             </div>
             <Button variant="secondary" onClick={addToWatchlist}>+ Watchlist</Button>
-            <Button onClick={startResearch} disabled={!period || starting}>{starting ? 'Starting…' : 'Run full research'}</Button>
+            <Button onClick={startResearch} disabled={!period || starting}>{starting ? 'Starting…' : 'Get the full report'}</Button>
           </div>
         </div>
         {watchMessage.stockKey === stockKey && <Alert kind={watchMessage.kind}>{watchMessage.text}</Alert>}
 
         {tab === 'overview' && (
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="space-y-6 lg:col-span-2">
               <Card title="Price history" description="Daily candles (open, high, low, close) with trading volume.">
                 {history ? (
@@ -186,6 +187,7 @@ export default function StockPage() {
             </div>
           </div>
         )}
+        {tab !== 'overview' && <AgentIntro agent={TABS.find((t) => t.key === tab).icon} />}
         {tab === 'fundamentals' && <FundamentalPanel market={market} ticker={ticker} />}
         {tab === 'technical' && period && <TechnicalPanel market={market} ticker={ticker} period={period} />}
         {tab === 'news' && <NewsPanel market={market} ticker={ticker} />}

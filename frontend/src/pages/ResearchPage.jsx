@@ -8,6 +8,7 @@ import FundamentalPanel from '../components/analysis/FundamentalPanel'
 import NewsPanel from '../components/analysis/NewsPanel'
 import RiskPanel from '../components/analysis/RiskPanel'
 import TechnicalPanel from '../components/analysis/TechnicalPanel'
+import AgentIntro from '../components/AgentIntro'
 import AppHeader from '../components/AppHeader'
 import Loading from '../components/Loading'
 import ReportView from '../components/report/ReportView'
@@ -32,9 +33,9 @@ const PANELS = {
 function tabsFor(task) {
   const saved = Object.keys(PANELS).filter((agent) => task.agents.some((run) => run.agent === agent && run.status !== 'failed'))
   return [
-    ...(task.has_report ? [{ key: 'report', label: 'Report' }] : []),
-    ...saved.map((agent) => ({ key: agent, label: PANELS[agent].label })),
-    { key: 'progress', label: 'How it ran' },
+    ...(task.has_report ? [{ key: 'report', label: 'Report', icon: 'report' }] : []),
+    ...saved.map((agent) => ({ key: agent, label: PANELS[agent].label, icon: agent })),
+    { key: 'progress', label: 'How it ran', icon: 'progress' },
   ]
 }
 
@@ -86,7 +87,7 @@ export default function ResearchPage() {
     <div className="min-h-screen">
       <AppHeader />
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-        <Link to="/" className="text-sm text-indigo-600 hover:underline">← Dashboard</Link>
+        <Link to="/" className="text-sm text-brand-600 hover:underline">← Dashboard</Link>
         <Alert>{error || actionError}</Alert>
         {!task && !error && <Loading>Loading research…</Loading>}
 
@@ -94,7 +95,7 @@ export default function ResearchPage() {
           <>
             <section className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-semibold">Research on {task.trace?.request.company_name ?? task.ticker}</h1>
+                <h1 className="text-3xl font-semibold tracking-tight">Research on {task.company_name ?? task.trace?.request.company_name ?? task.ticker}</h1>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
                   <span role="status" className={`rounded px-2 py-0.5 text-xs font-medium ${status.style}`}>{status.text}</span>
                   {task.ticker} · {task.market} · {task.requested_period} · requested {formatDateTime(task.created_at)}
@@ -131,6 +132,7 @@ export default function ResearchPage() {
             {tab === 'progress' && <ProgressCard task={task} />}
             {Panel && (
               <>
+                <AgentIntro agent={tab} />
                 <p className="text-sm text-slate-500">Saved with this run on {formatDateTime(task.completed_at)}. The numbers do not change afterwards.</p>
                 <Panel market={task.market} ticker={task.ticker} period={task.requested_period} taskId={task.task_id} />
               </>
@@ -152,7 +154,7 @@ export default function ResearchPage() {
             )}
 
             <p className="text-sm">
-              <Link to={`/stocks/${task.market}/${encodeURIComponent(task.ticker)}`} className="text-indigo-600 hover:underline">
+              <Link to={`/stocks/${task.market}/${encodeURIComponent(task.ticker)}`} className="text-brand-600 hover:underline">
                 Open {task.ticker} with live data and charts →
               </Link>
             </p>

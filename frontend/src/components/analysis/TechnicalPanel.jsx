@@ -113,7 +113,7 @@ export default function TechnicalPanel({ market, ticker, period, taskId }) {
         <PriceWithAverages chart={result.chart} shown={shown} currency={result.currency} />
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="RSI (14)" description="Above 70 = overbought, below 30 = oversold.">
           <RsiChart chart={result.chart} />
         </Card>
@@ -147,7 +147,7 @@ export default function TechnicalPanel({ market, ticker, period, taskId }) {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Latest indicator values">
           <dl className="divide-y divide-slate-100 text-sm">
             {result.indicators.map((i) => (

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { AGENT_KEYS, AGENTS } from '../agents'
 import { useAuth } from '../auth/AuthContext'
+import Icon from '../components/icons'
 import { Alert, Button, Field, inputClass } from '../components/ui'
 import { usePageTitle } from '../hooks/usePageTitle'
 
@@ -16,22 +18,16 @@ function validateRegistration(password, confirmPassword) {
   return null
 }
 
-const POINTS = [
-  ['Four agents, one question', 'Fundamentals, price trend, news and risk are studied separately, then compared.'],
-  ['Every number has a source', 'Facts, calculations and judgements are labelled, with links to where they came from.'],
-  ['Gaps are shown, not hidden', 'If data is missing or the agents disagree, the report says so.'],
-]
-
 function Introduction() {
   return (
     <section className="max-w-md">
-      <p className="text-3xl font-semibold tracking-tight">Stock Research Analyst</p>
-      <p className="mt-2 text-slate-600">Ask about a company on NSE, BSE, NYSE or Nasdaq and get a report you can check.</p>
-      <ul className="mt-8 hidden space-y-5 lg:block">
-        {POINTS.map(([title, text]) => (
-          <li key={title} className="border-l-2 border-indigo-500 pl-4">
-            <p className="font-medium">{title}</p>
-            <p className="text-sm text-slate-600">{text}</p>
+      <p className="flex items-center gap-2.5 font-semibold"><img src="/favicon.svg" alt="" className="h-8 w-8" />Stock Research Analyst</p>
+      <p className="mt-6 text-3xl font-semibold leading-tight tracking-tight">Understand a company before you trust its stock.</p>
+      <p className="mt-3 text-slate-600">Type a name and get a report in seconds, with a source for every number.</p>
+      <ul className="mt-8 hidden space-y-4 lg:block">
+        {AGENT_KEYS.map((agent) => (
+          <li key={agent} className="flex items-center gap-3 font-medium">
+            <span className="rounded-lg bg-brand-100 p-2 text-brand-700"><Icon name={agent} /></span>{AGENTS[agent].question}
           </li>
         ))}
       </ul>
@@ -88,7 +84,7 @@ export default function AuthPage({ mode }) {
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
                 value={password} onChange={(e) => setPassword(e.target.value)} />
               <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 px-3 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                className="absolute inset-y-0 right-0 px-3 text-xs font-medium text-brand-600 hover:text-brand-800">
                 {visible ? 'Hide' : 'Show'}
               </button>
             </div>
@@ -115,7 +111,7 @@ export default function AuthPage({ mode }) {
 
         <p className="mt-6 text-center text-sm text-slate-600">
           {isRegister ? 'Already have an account? ' : 'New here? '}
-          <Link to={isRegister ? '/login' : '/register'} className="font-medium text-indigo-600 hover:underline">
+          <Link to={isRegister ? '/login' : '/register'} className="font-medium text-brand-600 hover:underline">
             {isRegister ? 'Sign in' : 'Create an account'}
           </Link>
         </p>
