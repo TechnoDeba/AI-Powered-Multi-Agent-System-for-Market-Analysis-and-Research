@@ -123,8 +123,33 @@ class ResearchTaskSummary(ORMModel):
     completed_at: UtcDatetime | None
 
 
+class ResearchHistoryItem(ResearchTaskSummary):
+    """One line of the history: the task plus the main results, so runs can be compared at a glance."""
+
+    company_name: str | None = None
+    has_report: bool = False
+    total_seconds: float | None = None
+    fundamental: str | None = Field(default=None, description="strong / mixed / weak")
+    technical: str | None = Field(default=None, description="upward / downward / mixed")
+    news: str | None = Field(default=None, description="positive / neutral / negative")
+    risk_level: str | None = Field(default=None, description="low / moderate / high")
+    risk_score: int | None = None
+
+
+class ResearchOverview(BaseModel):
+    """The figures at the top of the dashboard."""
+
+    total: int
+    active: int = Field(description="Waiting or running")
+    completed: int
+    partial: int = Field(description="Finished with at least one analysis missing")
+    failed: int
+    reports: int
+    stocks: int = Field(description="Different stocks researched")
+
+
 class ResearchHistoryPage(BaseModel):
-    items: list[ResearchTaskSummary]
+    items: list[ResearchHistoryItem]
     total: int
     limit: int
     offset: int
@@ -133,7 +158,9 @@ class ResearchHistoryPage(BaseModel):
 __all__ = [
     "PreferencesOut",
     "PreferencesUpdate",
+    "ResearchHistoryItem",
     "ResearchHistoryPage",
+    "ResearchOverview",
     "ResearchTaskSummary",
     "SavedStockCreate",
     "SavedStockOut",

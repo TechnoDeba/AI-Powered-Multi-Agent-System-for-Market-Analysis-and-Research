@@ -25,6 +25,7 @@ from app.agents.report import render_markdown
 from app.agents.supervisor import ResearchState, Supervisor, build_trace, resolve_request
 from app.models import AgentResult, ResearchReport, ResearchTask, SourceDocument, User
 from app.models.enums import AgentStatus, TaskStatus
+from app.schemas import ResearchHistoryItem, ResearchOverview
 from app.schemas.report import ResearchReportDocument
 from app.schemas.research import ALL_AGENTS, ResearchRequest, ResearchTaskDetail, ResolvedRequest, SupervisorTrace
 from app.services.market_data import MarketDataService, ProviderUnavailableError, SymbolNotFoundError
@@ -213,13 +214,67 @@ def delete_task(db: Session, task: ResearchTask) -> None:
 
 
 def list_research_history(
-    db: Session, user: User, limit: int, offset: int
-) -> tuple[list[ResearchTask], int]:
+    db: Session, user: User, limit: int, offset: int, ticker: str | None = None,
+    status: TaskStatus | None = None, with_report: bool = False,
+) -> tuple[list[ResearchHistoryItem], int]:
     base = select(ResearchTask).where(ResearchTask.user_id == user.user_id)
+    if ticker:
+        base = base.where(ResearchTask.ticker.contains(ticker.strip().upper(), autoescape=True))
+    if status:
+        base = base.where(ResearchTask.status == status)
+    if with_report:
+        base = base.where(ResearchTask.report.has())
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
-    items = db.scalars(
+    tasks = db.scalars(
         base.order_by(ResearchTask.created_at.desc(), ResearchTask.task_id.desc())
         .limit(limit)
         .offset(offset)
+    ).all()
+    main_results = _main_results(db, [t.task_id for t in tasks])
+    return [ResearchHistoryItem.model_validate(t).model_copy(update=main_results[t.task_id]) for t in tasks], total
+
+
+def _main_results(db: Session, task_ids: list[int]) -> dict[int, dict]:
+    """The verdict of every agent for these tasks.
+
+    The database picks single fields out of the saved JSON. A full agent output
+    holds a year of chart data, far too much to load for every line of a list.
+    """
+    found: dict[int, dict] = {task_id: {} for task_id in task_ids}
+    if not task_ids:
+        return found
+    output = AgentResult.output_json
+    rows = db.execute(
+        select(
+            AgentResult.task_id, AgentResult.agent_name,
+            output["overall"].as_string().label("fundamental"),
+            output["verdict"].as_string().label("technical"),
+            output["overall_sentiment"].as_string().label("news"),
+            output["risk_level"].as_string().label("risk_level"),
+            output["risk_score"].as_integer().label("risk_score"),
+            output["total_seconds"].as_float().label("total_seconds"),
+            output["company_name"].as_string().label("company_name"),
+        ).where(AgentResult.task_id.in_(task_ids), output.is_not(None))
     )
-    return list(items), total
+    fields = {"fundamental": ["fundamental"], "technical": ["technical"], "news": ["news"],
+              "risk": ["risk_level", "risk_score"], SUPERVISOR: ["total_seconds"], REPORT: ["company_name"]}
+    for row in rows:
+        found[row.task_id].update({name: getattr(row, name) for name in fields.get(row.agent_name, [])})
+    for task_id in db.scalars(select(ResearchReport.task_id).where(ResearchReport.task_id.in_(task_ids))):
+        found[task_id]["has_report"] = True
+    return found
+
+
+def research_overview(db: Session, user: User) -> ResearchOverview:
+    mine = ResearchTask.user_id == user.user_id
+    by_status = dict(db.execute(select(ResearchTask.status, func.count()).where(mine).group_by(ResearchTask.status)).all())
+    stocks = select(ResearchTask.ticker, ResearchTask.market).where(mine).distinct().subquery()
+    return ResearchOverview(
+        total=sum(by_status.values()),
+        active=sum(by_status.get(s, 0) for s in ACTIVE),
+        completed=by_status.get(TaskStatus.COMPLETED, 0),
+        partial=by_status.get(TaskStatus.PARTIAL, 0),
+        failed=by_status.get(TaskStatus.FAILED, 0),
+        reports=db.scalar(select(func.count()).select_from(ResearchReport).join(ResearchTask).where(mine)),
+        stocks=db.scalar(select(func.count()).select_from(stocks)),
+    )

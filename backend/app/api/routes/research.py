@@ -10,7 +10,8 @@ from app.agents.supervisor import RequestNotUnderstoodError, Supervisor
 from app.api.deps import CurrentUser, DbSession, Filings, MarketData, ReportWriter, SessionFactory, market_data_errors
 from app.core.config import get_settings
 from app.models import ResearchTask
-from app.schemas import ResearchHistoryPage
+from app.models.enums import TaskStatus
+from app.schemas import ResearchHistoryPage, ResearchOverview
 from app.schemas.report import ResearchReportDocument
 from app.schemas.research import AgentKey, ResearchRequest, ResearchTaskDetail
 from app.services import research_service
@@ -65,9 +66,20 @@ def read_research_history(
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    ticker: Annotated[str | None, Query(max_length=20, description="Part of the ticker")] = None,
+    status: TaskStatus | None = None,
+    with_report: Annotated[bool, Query(description="Only runs that have a report")] = False,
 ):
-    items, total = research_service.list_research_history(db, current_user, limit, offset)
+    """The user's runs, newest first, with the verdict of every agent."""
+    items, total = research_service.list_research_history(
+        db, current_user, limit, offset, ticker=ticker, status=status, with_report=with_report)
     return ResearchHistoryPage(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/overview", response_model=ResearchOverview)
+def read_overview(current_user: CurrentUser, db: DbSession):
+    """Counts for the dashboard."""
+    return research_service.research_overview(db, current_user)
 
 
 @router.get("/{task_id}", response_model=ResearchTaskDetail)

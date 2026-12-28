@@ -1,7 +1,7 @@
-"""API tests for research history.
+"""API tests for research history and the dashboard figures.
 
-Module 7 will create research tasks through the agent workflow. Here we insert
-tasks directly into the database to test ownership, ordering and pagination.
+Most tests insert tasks directly into the database, because only ownership,
+ordering, filters and counts matter. The last group uses real runs.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -70,3 +70,63 @@ def test_deleting_user_deletes_their_tasks(client, auth_headers, db_session):
     db_session.delete(user)
     db_session.commit()
     assert db_session.scalars(select(ResearchTask)).all() == []
+
+
+# ---------- Module 9: filters, main results and dashboard figures ----------
+
+
+def run(client, headers, ticker="INFY", **more):
+    return client.post(f"{API}/research", headers=headers, json={"ticker": ticker, "market": "NSE", **more}).json()["task_id"]
+
+
+def test_a_finished_run_shows_its_main_results(client, auth_headers):
+    task_id = run(client, auth_headers)
+    item = client.get(URL, headers=auth_headers).json()["items"][0]
+    assert item["company_name"] == "Infosys Limited" and item["has_report"] is True and item["total_seconds"] >= 0
+
+    saved = {a: client.get(f"{API}/research/{task_id}/agents/{a}", headers=auth_headers).json()
+             for a in ("fundamental", "technical", "news", "risk")}
+    assert item["fundamental"] == saved["fundamental"]["overall"]
+    assert item["technical"] == saved["technical"]["verdict"]
+    assert item["news"] == saved["news"]["overall_sentiment"]
+    assert (item["risk_level"], item["risk_score"]) == (saved["risk"]["risk_level"], saved["risk"]["risk_score"])
+
+
+def test_missing_analyses_stay_empty(client, auth_headers, fake_market):
+    run(client, auth_headers, agents=["technical"])
+    fake_market.unavailable = True
+    run(client, auth_headers)
+    failed, partial_request = client.get(URL, headers=auth_headers).json()["items"]
+    assert partial_request["technical"] and partial_request["news"] is None and partial_request["risk_score"] is None
+    assert failed["status"] == "failed" and failed["has_report"] is False and failed["fundamental"] is None
+
+
+def test_history_filters(client, auth_headers, db_session):
+    run(client, auth_headers, "INFY")
+    create_tasks(db_session, "alice@example.com", ["TCS", "INFY"])  # pending, without a report
+
+    def tickers(**params):
+        return [(i["ticker"], i["status"]) for i in client.get(URL, headers=auth_headers, params=params).json()["items"]]
+
+    assert tickers(ticker="nf") == [("INFY", "completed"), ("INFY", "pending")]
+    assert tickers(status="completed") == tickers(with_report=True) == [("INFY", "completed")]
+    assert tickers(ticker="nf", status="pending") == [("INFY", "pending")]
+    assert tickers(ticker="%") == []  # a wildcard is an ordinary character
+    assert client.get(URL, headers=auth_headers, params={"status": "done"}).status_code == 422
+
+
+def test_overview_counts_only_own_runs(client, auth_headers, db_session, fake_market):
+    overview = f"{API}/research/overview"
+    empty = client.get(overview, headers=auth_headers).json()
+    assert set(empty.values()) == {0}
+
+    run(client, auth_headers)
+    run(client, auth_headers)
+    fake_market.unavailable = True
+    run(client, auth_headers, "WIPRO")
+    create_tasks(db_session, "alice@example.com", ["TCS"])  # last, because a new run closes old unfinished ones
+    bob = auth_headers_for(client, email="bob@example.com")
+    assert client.get(overview, headers=auth_headers).json() == {
+        "total": 4, "active": 1, "completed": 2, "partial": 0, "failed": 1, "reports": 2, "stocks": 3}
+    assert client.get(overview, headers=bob).json()["total"] == 0
+    assert client.get(overview).status_code == 401
