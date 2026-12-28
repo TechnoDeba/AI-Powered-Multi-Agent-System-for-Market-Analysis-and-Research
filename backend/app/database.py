@@ -11,6 +11,11 @@ DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql+psycopg://postgres:SANJU76@localhost:5432/multi_agent_stock_db"
 )
+# Normalize cloud Postgres URLs (Neon / Supabase / Render) for SQLAlchemy psycopg v3 driver
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
+elif DATABASE_URL.startswith("postgresql://") and "+psycopg" not in DATABASE_URL:
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
 
 logger = logging.getLogger("stock_analyst.database")
 logging.basicConfig(level=logging.INFO)

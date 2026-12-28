@@ -70,6 +70,7 @@ def set_auth_cookie(response: Response, token: str):
     Configures an HTTP-only secure cookie containing the JWT.
     """
     max_age = ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    samesite_mode = "none" if IS_PRODUCTION else "lax"
     response.set_cookie(
         key="access_token",
         value=token,
@@ -77,7 +78,7 @@ def set_auth_cookie(response: Response, token: str):
         expires=max_age,
         httponly=True,
         secure=IS_PRODUCTION,
-        samesite="lax",
+        samesite=samesite_mode,
         path="/"
     )
 
@@ -86,11 +87,12 @@ def clear_auth_cookie(response: Response):
     """
     Clears the authentication cookie upon logout.
     """
+    samesite_mode = "none" if IS_PRODUCTION else "lax"
     response.delete_cookie(
         key="access_token",
         httponly=True,
         secure=IS_PRODUCTION,
-        samesite="lax",
+        samesite=samesite_mode,
         path="/"
     )
 
