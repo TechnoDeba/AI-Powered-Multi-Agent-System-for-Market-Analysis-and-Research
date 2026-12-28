@@ -70,9 +70,11 @@ jobs:
       - name: Settings for this run only
         run: |
           echo "SITE_ADDRESS=localhost" > .env.production
+          echo "HTTP_PORT=8080" >> .env.production
+          echo "HTTPS_PORT=8443" >> .env.production  # 443 is already taken on the runner
           echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env.production
           echo "JWT_SECRET_KEY=$(openssl rand -hex 32)" >> .env.production
       - run: docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build --wait
-      - run: python3 scripts/smoke_test.py https://localhost --own-certificate
+      - run: python3 scripts/smoke_test.py https://localhost:8443 --own-certificate
       - if: failure()
         run: docker compose --env-file .env.production -f docker-compose.prod.yml logs
