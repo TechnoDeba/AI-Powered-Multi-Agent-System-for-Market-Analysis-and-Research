@@ -58,6 +58,19 @@ For serverless hosting, `RESEARCH_IN_BACKGROUND=false` finishes the research bef
 | 1 | A short failure of the price request cost the report its valuation ratios, without a retry | Failures on purpose | Every download is tried twice |
 | 2 | Revenue CAGR was missing when the provider lists an empty oldest year | Reading a live report | Counted from the oldest year with revenue |
 | 3 | Behind a proxy all visitors would have shared one login limit | Review | `TRUST_PROXY` |
+| 4 | The deployment check failed on GitHub, because port 443 is already used there | First run of the new job | `HTTP_PORT` and `HTTPS_PORT` |
+| 5 | The header broke into two rows on a laptop | Final interface review | Fits on one row, long email addresses are shortened |
+| 6 | "Run full research" could be pressed twice while a run was starting | Final interface review | The button is locked until the run has started |
+
+## Final interface review
+
+- Verdict cards on every finished run (fundamentals, trend, news, risk score). A card opens the analysis behind it.
+- Links to every section of the report.
+- A progress bar with the elapsed time while the agents work.
+- Search with the keyboard: arrow keys, Enter, Escape. Tabs also follow the arrow keys.
+- The open tab is part of the address, so a refresh keeps it.
+- Placeholders while data loads, and a clear message with a reload button if a page breaks.
+- `GET /research/{task_id}` now also returns the verdicts, the same ones as the history list.
 
 ## Known issues and limitations
 

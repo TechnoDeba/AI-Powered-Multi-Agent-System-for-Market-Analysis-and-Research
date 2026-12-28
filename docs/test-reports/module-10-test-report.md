@@ -1,7 +1,7 @@
 # Module 10 test report
 
 **Date:** 2026-12-28
-**Overall result:** 399/399 backend tests and 44/44 frontend tests passed, ESLint and the production build passed, the Docker stack passed all 14 outside checks.
+**Overall result:** 399/399 backend tests and 52/52 frontend tests passed, ESLint and the production build passed, the Docker stack passed all 14 outside checks.
 
 ## 1. The eight metrics (8 real stocks)
 

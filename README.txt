@@ -289,12 +289,13 @@ stock-research-analyst/
       api/client.js        all calls to the backend
       auth/                login state, protected routes
       components/          Watchlist, Preferences, Research history, StockSearch,
-                           AppHeader, charts/ (Plotly), stock/ (stock page cards),
+                           AppHeader, Tabs, Loading, ErrorBoundary,
+                           charts/ (Plotly), stock/ (stock page cards),
                            analysis/ (Fundamentals, Technical, News and Risk tabs)
-      hooks/               useApiData (loading data for a page)
+      hooks/               useApiData (loading data for a page), useTabInAddress
       pages/               AuthPage (login/register), WorkspacePage (dashboard),
                            StockPage, ResearchPage, HistoryPage
-      test/                44 automated frontend tests
+      test/                52 automated frontend tests
     public/favicon.svg
     Dockerfile, Caddyfile  production website with HTTPS
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
@@ -466,7 +467,7 @@ then gets the HTTPS certificate by itself.
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
   pytest         ->  399 passed
-  npm test       ->  Tests  44 passed (44)
+  npm test       ->  Tests  52 passed (52)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, the dashboard
                      with key figures, New research, Watchlist, Recent
