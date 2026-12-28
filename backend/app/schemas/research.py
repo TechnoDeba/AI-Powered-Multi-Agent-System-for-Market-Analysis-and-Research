@@ -95,6 +95,16 @@ class SupervisorTrace(BaseModel):
     total_seconds: float
 
 
+class Verdicts(BaseModel):
+    """The conclusion of every agent. Empty for an agent that has not finished or found nothing."""
+
+    fundamental: str | None = Field(default=None, description="strong / mixed / weak")
+    technical: str | None = Field(default=None, description="upward / downward / mixed")
+    news: str | None = Field(default=None, description="positive / neutral / negative")
+    risk_level: str | None = Field(default=None, description="low / moderate / high")
+    risk_score: int | None = None
+
+
 class ResearchTaskDetail(BaseModel):
     task_id: int
     ticker: str
@@ -106,4 +116,5 @@ class ResearchTaskDetail(BaseModel):
     agents: list[AgentRun] = Field(description="Agents finished so far")
     pending_agents: list[AgentKey]
     trace: SupervisorTrace | None = Field(description="Plan, runs, checks and log so far")
+    verdicts: Verdicts = Field(default_factory=Verdicts)
     has_report: bool = False

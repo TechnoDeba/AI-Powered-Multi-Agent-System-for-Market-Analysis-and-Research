@@ -27,7 +27,7 @@ from app.models import AgentResult, ResearchReport, ResearchTask, SourceDocument
 from app.models.enums import AgentStatus, TaskStatus
 from app.schemas import ResearchHistoryItem, ResearchOverview
 from app.schemas.report import ResearchReportDocument
-from app.schemas.research import ALL_AGENTS, ResearchRequest, ResearchTaskDetail, ResolvedRequest, SupervisorTrace
+from app.schemas.research import ALL_AGENTS, ResearchRequest, ResearchTaskDetail, ResolvedRequest, SupervisorTrace, Verdicts
 from app.services.market_data import MarketDataService, ProviderUnavailableError, SymbolNotFoundError
 
 logger = logging.getLogger(__name__)
@@ -199,11 +199,12 @@ def task_detail(db: Session, task: ResearchTask) -> ResearchTaskDetail:
     runs = trace.runs if trace else []
     wanted = trace.request.agents if trace else list(ALL_AGENTS)
     done = {run.agent for run in runs}
+    main_results = _main_results(db, [task.task_id])[task.task_id]
     return ResearchTaskDetail(
         task_id=task.task_id, ticker=task.ticker, market=task.market, requested_period=task.requested_period,
         status=task.status, created_at=task.created_at, completed_at=task.completed_at,
         agents=runs, pending_agents=[a for a in wanted if a not in done] if task.status in ACTIVE else [], trace=trace,
-        has_report=get_report_markdown(db, task.task_id) is not None,
+        verdicts=Verdicts.model_validate(main_results), has_report=main_results.get("has_report", False),
     )
 
 

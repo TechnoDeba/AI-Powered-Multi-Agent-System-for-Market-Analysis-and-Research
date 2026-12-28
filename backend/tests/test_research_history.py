@@ -91,6 +91,10 @@ def test_a_finished_run_shows_its_main_results(client, auth_headers):
     assert item["news"] == saved["news"]["overall_sentiment"]
     assert (item["risk_level"], item["risk_score"]) == (saved["risk"]["risk_level"], saved["risk"]["risk_score"])
 
+    # The page of one run shows the same verdicts as the list.
+    verdicts = client.get(f"{API}/research/{task_id}", headers=auth_headers).json()["verdicts"]
+    assert verdicts == {name: item[name] for name in ("fundamental", "technical", "news", "risk_level", "risk_score")}
+
 
 def test_missing_analyses_stay_empty(client, auth_headers, fake_market):
     run(client, auth_headers, agents=["technical"])
