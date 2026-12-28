@@ -117,4 +117,5 @@ class ResearchTaskDetail(BaseModel):
     pending_agents: list[AgentKey]
     trace: SupervisorTrace | None = Field(description="Plan, runs, checks and log so far")
     verdicts: Verdicts = Field(default_factory=Verdicts)
+    company_name: str | None = Field(default=None, description="Known once the report is written")
     has_report: bool = False

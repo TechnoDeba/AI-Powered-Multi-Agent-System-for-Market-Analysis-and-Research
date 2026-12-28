@@ -204,6 +204,7 @@ def task_detail(db: Session, task: ResearchTask) -> ResearchTaskDetail:
         task_id=task.task_id, ticker=task.ticker, market=task.market, requested_period=task.requested_period,
         status=task.status, created_at=task.created_at, completed_at=task.completed_at,
         agents=runs, pending_agents=[a for a in wanted if a not in done] if task.status in ACTIVE else [], trace=trace,
+        company_name=main_results.get("company_name"),
         verdicts=Verdicts.model_validate(main_results), has_report=main_results.get("has_report", False),
     )
 
