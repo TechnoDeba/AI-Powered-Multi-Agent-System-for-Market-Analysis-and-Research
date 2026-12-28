@@ -1,0 +1,22 @@
+# Only what the live site needs is uploaded. Vercel reads this file instead of .gitignore.
+.env
+.env.*
+*.db
+*.sqlite3
+.git
+.github
+.claude
+.venv
+venv
+__pycache__
+.pytest_cache
+node_modules
+dist
+docs
+scripts
+backend/tests
+backend/evaluation
+backend/package-lock.json
+backend/requirements-dev.txt
+s -Exec*
+*.log
