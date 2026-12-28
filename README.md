@@ -2,8 +2,9 @@
 
 > **Intern Name:** SANJANAA SRINIVASAN  
 > **Project Purpose:** Infosys Springboard Virtual Internship 7.0 Batch 5 Project  
-> **Module Milestone:** Module 1, Module 2, Module 3, Module 4, Module 5, Module 6, Module 7, Module 8 & Module 9 – User Authentication, Research Workspace, Market Data Collection, Fundamental, Technical, News Sentiment, Risk Analysis, LangGraph Supervisor, AI-Powered Research Report Generation & Dashboard / Research History  
-> **Tech Stack:** React.js, Tailwind CSS, Vite, FastAPI (Python 3.12), PostgreSQL 18, SQLAlchemy 2.0, Alembic, Docker/Uvicorn, yfinance, Scikit-Learn, Jupyter  
+> **Module Milestone:** Module 1–10 – User Authentication, Research Workspace, Market Data Collection, Fundamental, Technical, News Sentiment, Risk Analysis, LangGraph Supervisor, AI-Powered Research Report Generation, Dashboard / Research History & Cloud Deployment  
+> **Tech Stack:** React.js, Tailwind CSS, Vite, FastAPI (Python 3.12), PostgreSQL (Neon Cloud + Local pgAdmin), SQLAlchemy 2.0, Alembic, LangGraph, Uvicorn, yfinance, Scikit-Learn, Jupyter  
+> **Live Deployment:** https://stock-research-analyst-sanjanaa-srinivasan.vercel.app *(Vercel Frontend + Render Backend + Neon Postgres)*  
 
 ---
 
@@ -18,6 +19,7 @@
    - [Module 7 Achievements - Supervisor Agent & LangGraph Orchestration](#what-is-done-module-7-achievements---supervisor-agent--langgraph-orchestration)
    - [Module 8 Achievements - AI-Powered Research Report Generation](#what-is-done-module-8-achievements---ai-powered-research-report-generation)
    - [Module 9 Checklist - Dashboard and Research History](#what-is-done-module-9-checklist---dashboard-and-research-history)
+   - [Module 10 Achievements - Testing, Integration & Cloud Deployment](#what-is-done-module-10-achievements---testing-integration--cloud-deployment)
 5. [Machine Learning Engine (`ml_engine/`) Architecture](#5-machine-learning-engine-ml_engine-architecture)
 6. [System Architecture](#6-system-architecture)
 7. [User Interface Design & Layouts](#7-user-interface-design--layouts)
@@ -56,6 +58,7 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 - **Supervisor Agent & LangGraph Orchestration (Module 7):** Stateful **LangGraph (`StateGraph`)** coordinator managing the entire multi-agent workflow: parses/normalizes requests, plans 6 orchestrated steps, dispatches Fundamental/Technical/News/Risk agents, tracks per-agent execution timing (`perf_counter()`), retries failed feeds (`max_retries = 2`) and marks persistent failures as **`Unavailable` without fabricating data**, validates structured results into a 6-sheet **Excel (`.xlsx`)** workbook with `Duration (sec)`, detects cross-agent conflicts, and triggers final PDF report generation via a **Live Orchestration Popup**.
 - **AI-Powered Research Report Generation (Module 8):** Combines all agent findings into one structured **8-section report** (Company Overview, Fundamental, Technical, News & Sentiment, Risk Assessment, Conflicting Findings, Supporting Source Links & Timestamps, Data Limitations & Uncertainty) with explicit **`Factual Data` / `Calculated Metric` / `AI Interpretation`** classification (clean colored dots with hover tooltips & clickable filter toolbar), embedded multi-agent charts & tables, UI-only enhancements (Scorecard, Bull/Bear, `"What Changed?"` diff, Jump-to-Section pills, Live Search), and custom **PDF / Markdown export checklist** with Sections **7 & 8 permanently locked** and sequential re-numbering.
 - **Dashboard & Research History (Module 9):** Verified unified workspace integrating stock search, live research task status, price/indicator charts, fundamental/news/risk dashboards, consolidated reports, multi-watchlists, previous research history with `"What Changed?"` diff, and PDF/Markdown/Excel exports.
+- **Testing, Integration & Cloud Deployment (Module 10):** Deployed live using a split cloud architecture — **React + Vite frontend on Vercel**, **FastAPI + LangGraph + ML backend on Render**, and **PostgreSQL on Neon Postgres** (via Vercel Storage) — with HTTPS, CORS, secure cross-site HTTP-only JWT cookies, environment-variable secret management, and Google OAuth 2.0 configured for production.
 
 ---
 
@@ -282,6 +285,23 @@ All 10 features are verified present and active (see `Document/MODULE_9_GUIDE.md
 - [x] **Saved stocks and watchlists** (`My Watchlists` multi-watchlist tabs, dropdown selector & live prices)
 - [x] **Previous research reports** (`Recent Research` history list with Report/Delete + `"What Changed?"` diff)
 - [x] **PDF or Markdown export** (`handleDownloadPDF`, `handleDownloadMarkdown`, Excel `.xlsx` & `MODAL 9` locked checklist)
+
+### What is Done (Module 10 Achievements - Testing, Integration & Cloud Deployment)
+- **Live Cloud URLs:**
+  - **Frontend (Single Public Link):** [https://stock-research-analyst-sanjanaa-srinivasan.vercel.app](https://stock-research-analyst-sanjanaa-srinivasan.vercel.app)
+  - **Backend API & Swagger Docs:** `https://stock-research-analyst-zyvr.onrender.com` (`/docs`)
+  - **Cloud Database:** **Neon Postgres** (`neon-cinnabar-notebook` inside Vercel Storage; compatible with **pgAdmin** for remote inspection)
+- **Why Split Deployment (Vercel Frontend + Render Backend + Neon Postgres)?**
+  1. **Bundle Size Limit:** Vercel's Python serverless functions enforce a **250 MB uncompressed limit**, whereas our ML/data dependencies (`scipy`, `pandas`, `numpy`, `scikit-learn`, `sqlalchemy`, plus `ml_engine/models/*.pkl`) exceed **320 MB**. Render runs the full Python + ML backend without that cap.
+  2. **Multi-Agent Execution Time:** LangGraph runs 4 agents sequentially with retries (~20–45s per research task), which fits a dedicated Render web service far better than short-lived serverless functions.
+  3. **Free Tier & Simplicity:** Vercel, Render, and Neon Postgres are all free-tier, auto-deploy from GitHub, include HTTPS, and keep PostgreSQL intact for pgAdmin parity.
+- **Production Configuration & Security:**
+  - `backend/app/database.py` normalizes `postgres://` / `postgresql://` URLs to `postgresql+psycopg://` for SQLAlchemy 2.0 + `psycopg`.
+  - `backend/app/auth.py` sets `SameSite=None` + `Secure` HTTP-only cookies in production so cross-domain auth works between Vercel and Render.
+  - `frontend/vercel.json` configures SPA rewrites (`/(.*)` → `/index.html`); `render.yaml` defines the Render Python service blueprint (`sanjanaa-srinivasan` branch).
+  - Secrets (`DATABASE_URL`, `JWT_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `FRONTEND_URL`) are stored strictly in host environment variables; `VITE_API_BASE_URL` is configured as a public Config variable in Vercel.
+  - Google OAuth 2.0 production callback (`.../api/auth/google/callback`) and JavaScript origin are registered in Google Cloud Console.
+  - **Note:** Render's free tier spins down after ~15 minutes of inactivity, so the very first login/API request after idle time may take ~50 seconds to wake up.
 
 ---
 
@@ -824,8 +844,8 @@ The PostgreSQL database `multi_agent_stock_db` stores all information using rela
 4. Go to **APIs & Services > Credentials**:
    - Click **Create Credentials > OAuth client ID**.
    - Application Type: **Web application**.
-   - Authorized JavaScript origins: `http://localhost:5173` and `http://localhost:8000`.
-   - Authorized redirect URIs: `http://localhost:8000/api/auth/google/callback`.
+   - Authorized JavaScript origins: `http://localhost:5173`, `http://localhost:8000`, and `https://stock-research-analyst-sanjanaa-srinivasan.vercel.app`.
+   - Authorized redirect URIs: `http://localhost:8000/api/auth/google/callback` and `https://stock-research-analyst-zyvr.onrender.com/api/auth/google/callback`.
 5. Copy the generated **Client ID** and **Client Secret** into `backend/.env`.
 
 ---
