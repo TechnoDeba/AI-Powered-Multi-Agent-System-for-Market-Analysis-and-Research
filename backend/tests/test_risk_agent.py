@@ -55,6 +55,11 @@ def test_risk_agent_schema_conformance():
     assert "scenarios" in result
     assert len(result["scenarios"]) == 3
     assert "limitations_and_uncertainty" in result
+    assert "financial_risks" in result
+    assert "sector_risks" in result
+    assert "missing_or_outdated_info" in result
+    assert "reliability_score" in result
+    assert 0 <= result["reliability_score"] <= 100
 
     # Validate with Pydantic
     pydantic_obj = RiskAnalysisOutput(**result)
