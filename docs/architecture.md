@@ -122,6 +122,30 @@ The report agent calculates nothing. It selects, labels and cites what the other
 found. The optional language model sees only the finished findings, and its text is
 checked against them before it is used (`agents/report/summary.py`).
 
+## What Module 9 added: dashboard and history
+
+| Layer | Added |
+|---|---|
+| Frontend | Dashboard figures, `/history` with filters, tabs with the saved analyses on `/research/:id` |
+| API | `GET /research/overview`, filters and main results in `GET /research/history` |
+
+`useAnalysis` gives the analysis panels either the live result (stock page) or the one saved with a run (run page).
+
+## What Module 10 added: evaluation and deployment
+
+```
+Browser ──https──> web (Caddy) ──┬── React files
+                                 └── /api ──> api (FastAPI) ──> db (PostgreSQL)
+```
+
+| Part | Task |
+|---|---|
+| `core/middleware.py` | request log, security headers, safe error answers |
+| `core/rate_limit.py` | limits failed logins and registrations |
+| `evaluation/` | the eight metrics on real stocks, with a separate calculation |
+| `docker-compose.prod.yml`, two Dockerfiles, `frontend/Caddyfile` | the complete system with HTTPS |
+| `scripts/smoke_test.py` | checks a running installation from the outside |
+
 ## Request flow example: adding a stock to the watchlist
 
 1. The React `WatchlistCard` calls `api.addToWatchlist(token, "RELIANCE", "NSE")`.
@@ -145,11 +169,3 @@ checked against them before it is used (`agents/report/summary.py`).
 | Same error for unknown email and wrong password | Does not reveal which emails are registered |
 | 404 (not 403) for other users' items | Does not reveal that the item exists |
 | Settings only from environment variables | No secrets in Git (PDF requirement) |
-
-## How later modules plug in
-
-- **Module 2** adds `services/market_data/` and `/stocks/*` routes. The watchlist will then also check that a ticker exists.
-- **Modules 3–6** add `agents/` with typed Pydantic outputs, stored in `agent_results.output_json`.
-- **Module 7** creates `research_tasks` rows. The history endpoint and UI already display them.
-- **Module 8** fills `research_reports` and `source_documents`.
-- **Modules 9–10** extend the existing React app and the CI pipeline and add deployment.

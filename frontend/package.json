@@ -1,7 +1,7 @@
 {
   "name": "stock-research-analyst-frontend",
-  "version": "0.1.0",
-  "description": "React frontend for the Multi-Agent Stock Research Analyst (Module 1)",
+  "version": "1.0.0",
+  "description": "React frontend for the Multi-Agent Stock Research Analyst",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

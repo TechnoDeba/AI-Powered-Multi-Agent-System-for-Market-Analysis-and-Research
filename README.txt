@@ -3,7 +3,7 @@
  AI-powered stock research using specialized agents
 ===============================================================================
 
-Current version : 0.8.0  (Modules 1-8 of 10 complete)
+Current version : 1.0.0  (all 10 modules)
 Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 2 - Stock Search and Market Data Collection    - DONE
                   Module 3 - Fundamental Analysis Agent                 - DONE
@@ -12,24 +12,24 @@ Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 6 - Risk Analysis Agent                        - DONE
                   Module 7 - Supervisor and Multi-Agent Orchestration   - DONE
                   Module 8 - Research Report Generation                 - DONE
+                  Module 9 - Dashboard and Research History             - DONE
+                  Module 10 - Testing, Integration and Deployment       - DONE
+                              (public address still to come)
 
 -------------------------------------------------------------------------------
 1. PROJECT OVERVIEW
 -------------------------------------------------------------------------------
 A full-stack web application (React + FastAPI + PostgreSQL) for researching
-publicly traded stocks. When finished, several AI agents will each analyse
-one aspect of a company:
+publicly traded stocks. Several agents each analyse one aspect of a
+company:
 
   - fundamental analysis
   - technical analysis
   - news and sentiment
   - risk
 
-A LangGraph Supervisor agent will coordinate them and combine their findings
+A LangGraph Supervisor agent coordinates them and combines their findings
 into one report with sources and timestamps.
-
-The project is built one module per week (10 modules). This README describes
-only what is implemented so far.
 
 Note: this software is for research and education. It does not give
 investment advice.
@@ -207,6 +207,28 @@ What works now (every finished research run has a report):
 Details: docs/sprints/module-08.md
 
 -------------------------------------------------------------------------------
+2i. MODULE 9 - DASHBOARD AND RESEARCH HISTORY
+-------------------------------------------------------------------------------
+What works now:
+  - Dashboard with key figures, new research, watchlist and latest runs.
+  - History page with every run, its verdicts and risk score, filters by
+    stock, status and report, and PDF / Markdown buttons.
+  - Every run opens with tabs: report, fundamentals, technical, news, risk
+    and how it ran. They show the data saved with that run.
+Details: docs/sprints/module-09.md
+
+-------------------------------------------------------------------------------
+2j. MODULE 10 - TESTING, INTEGRATION AND DEPLOYMENT
+-------------------------------------------------------------------------------
+What works now:
+  - Evaluation of eight metrics on real stocks, with every number
+    recalculated separately: docs/evaluation/results.md
+  - Limits for failed logins, security headers, request log.
+  - Docker setup for a server: website, API and database with HTTPS
+    (section 9b), and a smoke test for a running installation.
+Details: docs/sprints/module-10.md, docs/test-reports/module-10-test-report.md
+
+-------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
 -------------------------------------------------------------------------------
   - Secure user accounts with JWT authentication.
@@ -227,7 +249,7 @@ Frontend : React 19, Vite, JavaScript, Tailwind CSS, React Router,
            Plotly (plotly.js-finance-dist-min) for charts
 Testing  : pytest + FastAPI TestClient; Vitest + React Testing Library;
            "ta" library as an outside reference for the indicator tests
-Tooling  : Docker Compose (database), GitHub Actions (CI), ESLint
+Tooling  : Docker Compose, Caddy (HTTPS), GitHub Actions (CI), ESLint, Postman
 
 -------------------------------------------------------------------------------
 5. FOLDER STRUCTURE
@@ -253,8 +275,10 @@ stock-research-analyst/
       api/deps.py          "who is the logged-in user?" dependency
       api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py, agents.py
     alembic/               database migrations (versions/0001_initial_schema.py)
-    tests/                 348 automated backend tests (fake_market.py = offline data,
+    tests/                 399 automated backend tests (fake_market.py = offline data,
                            data/ = reference dataset for the ratio checks)
+    evaluation/            Module 10: the eight metrics (run.py, reference.py)
+    Dockerfile             production image of the API
     alembic.ini
     pytest.ini
     requirements.txt       runtime packages
@@ -268,9 +292,11 @@ stock-research-analyst/
                            AppHeader, charts/ (Plotly), stock/ (stock page cards),
                            analysis/ (Fundamentals, Technical, News and Risk tabs)
       hooks/               useApiData (loading data for a page)
-      pages/               AuthPage (login/register), WorkspacePage, StockPage
-      test/                36 automated frontend tests
+      pages/               AuthPage (login/register), WorkspacePage (dashboard),
+                           StockPage, ResearchPage, HistoryPage
+      test/                44 automated frontend tests
     public/favicon.svg
+    Dockerfile, Caddyfile  production website with HTTPS
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
     .env.example
   docs/
@@ -278,8 +304,13 @@ stock-research-analyst/
     database-schema.md     all tables and columns
     sprints/module-0N.md   backlog, task status, review, known issues per module
     test-reports/          test report per module
+    evaluation/results.md  measured results on real stocks
+    postman_collection.json  all endpoints for Postman
+  scripts/smoke_test.py    checks a running installation
   .github/workflows/ci.yml automatic tests on every push
   docker-compose.yml       local PostgreSQL database
+  docker-compose.prod.yml  website, API and database for a server
+  .env.production.example  template for the server settings
   .gitignore
   README.txt
 
@@ -369,7 +400,10 @@ API endpoints (all under /api/v1):
   POST   /watchlist               {"ticker": "TCS", "market": "NSE"}
                                                                [token needed]
   DELETE /watchlist/{id}          remove a saved stock         [token needed]
-  GET    /research/history        ?limit=20&offset=0           [token needed]
+  GET    /research/history        ?limit=20&offset=0&ticker=INFY
+                                  &status=completed&with_report=true
+                                                               [token needed]
+  GET    /research/overview       dashboard figures            [token needed]
   GET    /stocks/search           ?q=infosys&market=NSE        [token needed]
   GET    /stocks/{market}/{ticker}/history  ?period=1Y         [token needed]
   GET    /stocks/{market}/{ticker}/profile                     [token needed]
@@ -411,16 +445,32 @@ Frontend (from frontend/):
 
 On GitHub, all of the above runs automatically on every push (Actions tab).
 
+Evaluation on real stocks (from backend/, needs internet, about a minute):
+    python -m evaluation.run
+  -> writes docs/evaluation/results.md. Your database is not used.
+
+-------------------------------------------------------------------------------
+9b. DEPLOYMENT WITH DOCKER
+-------------------------------------------------------------------------------
+  1. Copy .env.production.example to .env.production and fill it in.
+     SITE_ADDRESS is your domain, or localhost to try it on your computer.
+  2. docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+  3. python scripts/smoke_test.py https://your-domain --research
+     (for localhost add --own-certificate; the browser warns once, because
+     the certificate for localhost is made by your own computer)
+
+The domain must point to the server and ports 80 and 443 must be open. Caddy
+then gets the HTTPS certificate by itself.
+
 -------------------------------------------------------------------------------
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
-  pytest         ->  348 passed
-  npm test       ->  Tests  36 passed (36)
+  pytest         ->  399 passed
+  npm test       ->  Tests  44 passed (44)
   /health        ->  {"status":"ok","database":"ok"}
-  Browser        ->  Sign-in page; after registering, a workspace with
-                     Watchlist, Preferences and Research history cards.
-                     Research history shows "No research yet" until you
-                     start your first research run.
+  Browser        ->  Sign-in page; after registering, the dashboard
+                     with key figures, New research, Watchlist, Recent
+                     research and Preferences.
 
 -------------------------------------------------------------------------------
 11. CURRENT DEVELOPMENT STATUS
@@ -433,25 +483,16 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [x] Module 6  Risk Analysis Agent
   [x] Module 7  Supervisor Agent and Multi-Agent Orchestration
   [x] Module 8  AI-Powered Research Report Generation
-  [ ] Module 9  Dashboard and Research History
-  [ ] Module 10 Testing, Integration and Deployment
+  [x] Module 9  Dashboard and Research History
+  [x] Module 10 Testing, Integration and Deployment
 
-Known issues: see docs/sprints/module-01.md to module-08.md
+Known issues: see docs/sprints/module-01.md to module-10.md
 
 -------------------------------------------------------------------------------
-12. FUTURE MODULE INTEGRATION
+12. FUTURE ENHANCEMENTS
 -------------------------------------------------------------------------------
-  - Module 2 (done) added stock search, price history, profiles and
-    statements. Agents read all market data through MarketDataService.
-  - Modules 3-6 add the analysis agents. Their structured results are stored
-    in the existing agent_results table.
-  - Module 7 creates research_tasks. The history endpoint and the History card
-    built in Module 1 will display them without changes.
-  - Module 8 fills research_reports and source_documents.
-  - Module 9 extends the React app; Module 10 adds evaluation and deployment
-    to the existing CI pipeline.
-  - The user's preferences (market, analysis period) become the default
-    values for every new research request.
+See the end of docs/sprints/module-10.md: licensed market data, shared cache
+and job queue, password reset, alerts, evaluation with a language model.
 
 -------------------------------------------------------------------------------
 SECURITY NOTES
@@ -460,5 +501,6 @@ SECURITY NOTES
   - The database credentials in docker-compose.yml are for your own computer
     only.
   - The app refuses to start with ENVIRONMENT=production unless
-    JWT_SECRET_KEY has been changed from the placeholder.
+    JWT_SECRET_KEY has been changed from the placeholder and CORS_ORIGINS
+    names real addresses.
 ===============================================================================
