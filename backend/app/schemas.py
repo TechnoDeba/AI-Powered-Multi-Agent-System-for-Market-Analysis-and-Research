@@ -300,16 +300,28 @@ class ScenarioItem(BaseModel):
 class RiskAnalysisOutput(BaseModel):
     ticker: str
     period: str
+    current_price: Optional[float] = None
+    sector: Optional[str] = None
+    beta: Optional[float] = None
     risk_level: str
     historical_volatility: str
+    daily_volatility: Optional[str] = None
     max_drawdown: str
     period_high: float
     period_low: float
     period_return: str
+    reliability_score: int = 75
+    reliability_label: str = "MODERATE RELIABILITY"
     identified_risks: List[str]
+    financial_risks: List[str] = []
+    sector_risks: List[str] = []
     conflicting_findings: List[str]
+    missing_or_outdated_info: List[str] = []
     scenarios: List[ScenarioItem]
+    drawdown_series: dict = {}
     limitations_and_uncertainty: str
+    data_source: str = "Yahoo Finance (yfinance)"
+    disclaimer: str = "Risk metrics reflect historical price behavior and scenario stress-tests, not guaranteed future outcomes."
     timestamp: str
 
 
@@ -317,12 +329,57 @@ class MultiAgentAnalysisResponse(BaseModel):
     ticker: str
     market: str
     period: str
-    fundamental: FundamentalAnalysisOutput
-    technical: TechnicalAnalysisOutput
-    news_sentiment: NewsSentimentOutput
-    risk_analysis: RiskAnalysisOutput
+    research_goal: Optional[str] = None
+    fundamental: Optional[FundamentalAnalysisOutput] = None
+    technical: Optional[TechnicalAnalysisOutput] = None
+    news_sentiment: Optional[NewsSentimentOutput] = None
+    risk_analysis: Optional[RiskAnalysisOutput] = None
+    research_plan: List[str] = []
+    agent_statuses: dict = {}
+    execution_trace: List[dict] = []
+    conflicting_findings: List[str] = []
+    validation_errors: List[str] = []
+    ready_for_report: bool = True
+    supervisor_summary: str = ""
+    total_duration_ms: int = 0
+    max_retries: int = 2
     status: str
     completed_at: str
+
+
+class ReportSourceCitation(BaseModel):
+    source_type: str
+    title: str
+    publisher: Optional[str] = None
+    source_url: str
+    published_at: Optional[str] = None
+    retrieved_at: str
+
+
+class ReportSection(BaseModel):
+    section_id: str
+    title: str
+    factual_data: List[str] = []
+    calculated_metrics: List[str] = []
+    ai_interpretation: str = ""
+
+
+class ConsolidatedReportOutput(BaseModel):
+    report_id: Optional[int] = None
+    task_id: Optional[int] = None
+    ticker: str
+    company_name: str
+    market: str
+    period: str
+    executive_summary: str
+    completeness_score: int = 100
+    sections: List[ReportSection]
+    conflicting_findings: List[str] = []
+    sources: List[ReportSourceCitation] = []
+    limitations_and_uncertainty: str
+    markdown_content: str
+    disclaimer: str
+    generated_at: str
 
 
 # ==========================================

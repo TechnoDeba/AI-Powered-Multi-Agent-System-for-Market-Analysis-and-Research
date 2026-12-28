@@ -142,9 +142,31 @@ export const agentsAPI = {
     const response = await api.get('/agents/risk', { params: { ticker, market, period } });
     return response.data;
   },
-  runAll: async (ticker, market = 'NSE', period = '1 Year', taskId = null) => {
-    const response = await api.get('/agents/analyze-all', {
-      params: { ticker, market, period, task_id: taskId }
+  runAll: async (ticker, market = 'NSE', period = '1 Year', taskId = null, researchGoal = null) => {
+    const params = { ticker, market, period };
+    if (taskId) params.task_id = taskId;
+    if (researchGoal) params.research_goal = researchGoal;
+    const response = await api.get('/agents/analyze-all', { params });
+    return response.data;
+  },
+  getReport: async (ticker, market = 'NSE', period = '1 Year', taskId = null, researchGoal = null) => {
+    const params = { ticker, market, period };
+    if (taskId) params.task_id = taskId;
+    if (researchGoal) params.research_goal = researchGoal;
+    const response = await api.get('/agents/report', { params });
+    return response.data;
+  },
+  exportReportMarkdown: async (ticker, market = 'NSE', period = '1 Year') => {
+    const response = await api.get('/agents/report/export/markdown', {
+      params: { ticker, market, period },
+      responseType: 'blob',
+    });
+    return response.data;
+  },
+  exportReportPdf: async (ticker, market = 'NSE', period = '1 Year') => {
+    const response = await api.get('/agents/report/export/pdf', {
+      params: { ticker, market, period },
+      responseType: 'blob',
     });
     return response.data;
   },

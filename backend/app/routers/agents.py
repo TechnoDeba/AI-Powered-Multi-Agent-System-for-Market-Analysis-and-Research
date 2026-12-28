@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Query, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.database import get_db
@@ -9,12 +10,14 @@ from app.agents.fundamental_agent import FundamentalAnalysisAgent
 from app.agents.technical_agent import TechnicalAnalysisAgent
 from app.agents.news_agent import NewsSentimentAgent
 from app.agents.risk_agent import RiskAnalysisAgent
+from app.agents.report_agent import ReportGenerationAgent
 from app.schemas import (
     FundamentalAnalysisOutput,
     TechnicalAnalysisOutput,
     NewsSentimentOutput,
     RiskAnalysisOutput,
-    MultiAgentAnalysisResponse
+    MultiAgentAnalysisResponse,
+    ConsolidatedReportOutput,
 )
 
 router = APIRouter(prefix="/agents", tags=["Specialized Agents (Module 2 / Milestone 2)"])
@@ -24,6 +27,7 @@ fundamental_agent = FundamentalAnalysisAgent()
 technical_agent = TechnicalAnalysisAgent()
 news_agent = NewsSentimentAgent()
 risk_agent = RiskAnalysisAgent()
+report_agent = ReportGenerationAgent(orchestrator=orchestrator)
 
 
 @router.get("/fundamental", response_model=FundamentalAnalysisOutput)
@@ -100,16 +104,80 @@ def run_all_agents(
     market: str = Query("NSE", description="Exchange"),
     period: str = Query("1 Year", description="Analysis period"),
     task_id: Optional[int] = Query(None, description="Optional Research Task ID for DB persistence"),
+    research_goal: Optional[str] = Query(None, description="Optional research focus for Supervisor Agent"),
     db: Session = Depends(get_db)
 ):
     """
-    Executes all 4 specialized agents in a coordinated pipeline.
-    Optionally stores structured JSON outputs in the PostgreSQL `agent_results` table.
+    Executes the LangGraph Supervisor Agent pipeline across all 4 specialized agents,
+    validates structured outputs, handles bounded retries, detects conflicts, and
+    optionally stores structured JSON outputs in PostgreSQL.
     """
     return orchestrator.run_all_agents(
         ticker=ticker,
         market=market,
         period=period,
         task_id=task_id,
-        db=db
+        db=db,
+        research_goal=research_goal,
+    )
+
+
+@router.get("/report", response_model=ConsolidatedReportOutput)
+def generate_research_report(
+    ticker: str = Query(..., description="Stock symbol"),
+    market: str = Query("NSE", description="Exchange"),
+    period: str = Query("1 Year", description="Analysis period"),
+    task_id: Optional[int] = Query(None, description="Optional Research Task ID for DB persistence"),
+    research_goal: Optional[str] = Query(None, description="Optional research focus"),
+    db: Session = Depends(get_db),
+):
+    """
+    Module 8: AI-Powered Research Report Generation.
+    Combines all 4 agent findings into a structured consolidated report distinguishing
+    factual data, calculated metrics, and AI interpretations.
+    """
+    return report_agent.analyze(
+        ticker=ticker,
+        market=market,
+        period=period,
+        task_id=task_id,
+        db=db,
+        research_goal=research_goal,
+    )
+
+
+@router.get("/report/export/markdown")
+def export_report_markdown(
+    ticker: str = Query(..., description="Stock symbol"),
+    market: str = Query("NSE", description="Exchange"),
+    period: str = Query("1 Year", description="Analysis period"),
+):
+    """
+    Downloads the consolidated stock research report as a Markdown (.md) file.
+    """
+    report = report_agent.analyze(ticker=ticker, market=market, period=period)
+    filename = f"{ticker.strip().upper()}_Research_Report.md"
+    return Response(
+        content=report["markdown_content"].encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/report/export/pdf")
+def export_report_pdf(
+    ticker: str = Query(..., description="Stock symbol"),
+    market: str = Query("NSE", description="Exchange"),
+    period: str = Query("1 Year", description="Analysis period"),
+):
+    """
+    Downloads the consolidated stock research report as a styled A4 PDF (.pdf) file.
+    """
+    report = report_agent.analyze(ticker=ticker, market=market, period=period)
+    pdf_bytes = report_agent.generate_pdf_bytes(report)
+    filename = f"{ticker.strip().upper()}_Research_Report.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

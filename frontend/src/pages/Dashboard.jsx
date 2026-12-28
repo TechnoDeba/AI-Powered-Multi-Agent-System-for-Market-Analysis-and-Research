@@ -35,11 +35,17 @@ import {
   ChevronsLeft,
   Globe2,
   Newspaper,
+  ShieldAlert,
+  Cpu,
+  FileText,
 } from 'lucide-react';
 import StockPriceChart from '../components/StockPriceChart';
 import FundamentalAnalysisView from '../components/FundamentalAnalysisView';
 import TechnicalAnalysisView from '../components/TechnicalAnalysisView';
 import NewsSentimentView from '../components/NewsSentimentView';
+import RiskAnalysisView from '../components/RiskAnalysisView';
+import SupervisorView from '../components/SupervisorView';
+import ResearchReportView from '../components/ResearchReportView';
 
 const SIDEBAR_SECTIONS = [
   { id: 'overview', label: 'Market Overview', icon: LayoutDashboard, desc: 'Live Quote, Chart & Profile' },
@@ -48,6 +54,9 @@ const SIDEBAR_SECTIONS = [
   { id: 'fundamental', label: 'Fundamental Agent', icon: BarChart3, desc: 'Ratios, History & Peers' },
   { id: 'technical', label: 'Technical Agent', icon: TrendingUp, desc: 'SMA, EMA, RSI, MACD Charts' },
   { id: 'news', label: 'News & Sentiment', icon: Newspaper, desc: 'Events, Polarity & Conflicts' },
+  { id: 'risk', label: 'Risk Analysis', icon: ShieldAlert, desc: 'Volatility, Drawdown & Scenarios' },
+  { id: 'supervisor', label: 'Supervisor Agent', icon: Cpu, desc: 'LangGraph Orchestrator' },
+  { id: 'report', label: 'Research Report', icon: FileText, desc: 'Consolidated PDF & MD Export' },
   { id: 'watchlist', label: 'Watchlist', icon: Bookmark, desc: 'Saved Stocks & Live Feed' },
   { id: 'history', label: 'Research History', icon: History, desc: 'Saved Research Tasks' },
   { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal, desc: 'Market & Timeframe' },
@@ -112,6 +121,85 @@ const Dashboard = () => {
   // Module 5: News & Sentiment Analysis Agent State
   const [newsReport, setNewsReport] = useState(null);
   const [loadingNews, setLoadingNews] = useState(false);
+
+  // Module 6: Risk Analysis Agent State
+  const [riskReport, setRiskReport] = useState(null);
+  const [loadingRisk, setLoadingRisk] = useState(false);
+
+  // Module 7: LangGraph Supervisor Agent State
+  const [supervisorReport, setSupervisorReport] = useState(null);
+  const [loadingSupervisor, setLoadingSupervisor] = useState(false);
+
+  const handleRunSupervisor = async (researchGoal = null) => {
+    setLoadingSupervisor(true);
+    try {
+      const res = await agentsAPI.runAll(
+        activeStock.ticker,
+        activeStock.market,
+        preferences.analysis_period,
+        null,
+        researchGoal
+      );
+      setSupervisorReport(res);
+      if (res.fundamental) setFundamentalReport(res.fundamental);
+      if (res.technical) setTechnicalReport(res.technical);
+      if (res.news_sentiment) setNewsReport(res.news_sentiment);
+      if (res.risk_analysis) setRiskReport(res.risk_analysis);
+    } catch (err) {
+      console.warn('Supervisor orchestrator notice:', err);
+    } finally {
+      setLoadingSupervisor(false);
+    }
+  };
+
+  // Module 8: Consolidated Research Report State
+  const [consolidatedReport, setConsolidatedReport] = useState(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+
+  const handleGenerateReport = async () => {
+    setLoadingReport(true);
+    try {
+      const res = await agentsAPI.getReport(
+        activeStock.ticker,
+        activeStock.market,
+        preferences.analysis_period
+      );
+      setConsolidatedReport(res);
+    } catch (err) {
+      console.warn('Report generation notice:', err);
+    } finally {
+      setLoadingReport(false);
+    }
+  };
+
+  const triggerBlobDownload = (blob, filename) => {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadPdf = async () => {
+    const blob = await agentsAPI.exportReportPdf(
+      activeStock.ticker,
+      activeStock.market,
+      preferences.analysis_period
+    );
+    triggerBlobDownload(blob, `${activeStock.ticker}_Research_Report.pdf`);
+  };
+
+  const handleDownloadMarkdown = async () => {
+    const blob = await agentsAPI.exportReportMarkdown(
+      activeStock.ticker,
+      activeStock.market,
+      preferences.analysis_period
+    );
+    triggerBlobDownload(blob, `${activeStock.ticker}_Research_Report.md`);
+  };
 
   // Loading states
   const [savingTask, setSavingTask] = useState(false);
@@ -336,6 +424,13 @@ const Dashboard = () => {
         .then((newsRes) => setNewsReport(newsRes))
         .catch((e) => console.warn('News agent notice:', e))
         .finally(() => setLoadingNews(false));
+
+      // Module 6: Fetch Risk Analysis Agent Report
+      setLoadingRisk(true);
+      agentsAPI.getRisk(ticker, market, period)
+        .then((riskRes) => setRiskReport(riskRes))
+        .catch((e) => console.warn('Risk agent notice:', e))
+        .finally(() => setLoadingRisk(false));
     } catch (err) {
       console.error('Failed to fetch live market data:', err);
     } finally {
@@ -1042,6 +1137,52 @@ const Dashboard = () => {
                   .catch((e) => console.warn('News agent refresh notice:', e))
                   .finally(() => setLoadingNews(false));
               }}
+            />
+          )}
+
+          {/* SECTION 5C: RISK ANALYSIS AGENT (Module 6) */}
+          {activeSection === 'risk' && (
+            <RiskAnalysisView
+              data={riskReport}
+              loading={loadingRisk}
+              ticker={activeStock.ticker}
+              currency={activeCurrency}
+              isDark={isDark}
+              onRefresh={() => {
+                setLoadingRisk(true);
+                agentsAPI.getRisk(activeStock.ticker, activeStock.market, preferences.analysis_period)
+                  .then((riskRes) => setRiskReport(riskRes))
+                  .catch((e) => console.warn('Risk agent refresh notice:', e))
+                  .finally(() => setLoadingRisk(false));
+              }}
+            />
+          )}
+
+          {/* SECTION 5D: SUPERVISOR AGENT (Module 7 - LangGraph) */}
+          {activeSection === 'supervisor' && (
+            <SupervisorView
+              data={supervisorReport}
+              loading={loadingSupervisor}
+              ticker={activeStock.ticker}
+              market={activeStock.market}
+              period={preferences.analysis_period}
+              isDark={isDark}
+              onRunSupervisor={handleRunSupervisor}
+            />
+          )}
+
+          {/* SECTION 5E: CONSOLIDATED RESEARCH REPORT (Module 8) */}
+          {activeSection === 'report' && (
+            <ResearchReportView
+              data={consolidatedReport}
+              loading={loadingReport}
+              ticker={activeStock.ticker}
+              market={activeStock.market}
+              period={preferences.analysis_period}
+              isDark={isDark}
+              onGenerate={handleGenerateReport}
+              onDownloadPdf={handleDownloadPdf}
+              onDownloadMarkdown={handleDownloadMarkdown}
             />
           )}
 
