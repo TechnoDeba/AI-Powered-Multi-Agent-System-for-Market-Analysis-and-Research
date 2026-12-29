@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.config import settings
+from app.core.config import settings, validate_production_security
 from app.core.database import init_db, verify_connection
 from app.routes.auth import router as auth_router
 from app.routes.stocks import router as stocks_router
@@ -30,8 +30,9 @@ logger = logging.getLogger("uvicorn.error")
 async def lifespan(app: FastAPI):
     """
     Application lifespan context manager:
-    Initializes and verifies database connection and tables on startup.
+    Validates production security settings, then initializes and verifies DB schema.
     """
+    validate_production_security(settings)
     logger.info("Initializing database connection and schema...")
     init_db()
     diag = verify_connection()
@@ -52,15 +53,43 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# ── CORS Middleware ──────────────────────────────────────────────────────────
+# ── Security Constants & CORS Middleware ─────────────────────────────────────
+ALLOWED_CORS_METHODS = ["GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD"]
+ALLOWED_CORS_HEADERS = ["Accept", "Authorization", "Content-Type", "X-CSRF-Token"]
+_EXPLICIT_CORS_ORIGINS = [o for o in settings.cors_origins_list if o != "*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins_list,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$",
+    allow_origins=_EXPLICIT_CORS_ORIGINS,
+    allow_origin_regex=(
+        None
+        if settings.is_production
+        else r"^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$"
+    ),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=ALLOWED_CORS_METHODS,
+    allow_headers=ALLOWED_CORS_HEADERS,
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    """
+    Applies baseline security headers. HSTS is emitted only in production so
+    local HTTP development is unaffected. TLS termination and HTTP->HTTPS
+    redirects must be handled by a trusted reverse proxy (never trusting
+    arbitrary X-Forwarded-Proto headers from untrusted clients).
+    """
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if settings.is_production:
+        response.headers.setdefault(
+            "Strict-Transport-Security",
+            f"max-age={int(settings.HSTS_MAX_AGE)}; includeSubDomains",
+        )
+    return response
 
 
 # ── Global Exception Handlers ────────────────────────────────────────────────

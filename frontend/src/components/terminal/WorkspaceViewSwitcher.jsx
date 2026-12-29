@@ -154,25 +154,26 @@ export default function WorkspaceViewSwitcher({
   if (activeWorkspace === 'watchlist') {
     return (
       <div className="space-y-6 max-w-6xl mx-auto py-2">
-        <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-300/70">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => onSelectWorkspace('overview')}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors"
+              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/80 transition-colors"
               title="Return to Terminal Overview"
+              aria-label="Return to Terminal Overview"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-200">
                 <Bookmark className="h-4 w-4" />
               </div>
               <div>
-                <h1 className="text-base font-bold text-white tracking-tight">
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight">
                   Saved Stocks Watchlist
                 </h1>
-                <p className="text-[11px] text-zinc-400 font-mono">
+                <p className="text-xs text-slate-600 font-mono">
                   PostgreSQL-Persisted Portfolio Watchlist • {watchlist.length} Tickers Tracked
                 </p>
               </div>
@@ -184,7 +185,7 @@ export default function WorkspaceViewSwitcher({
             onClick={() => onSelectWorkspace('overview')}
             className="btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5"
           >
-            <LayoutDashboard className="h-3.5 w-3.5 text-rose-500" />
+            <LayoutDashboard className="h-3.5 w-3.5 text-blue-600" />
             <span>Terminal Overview</span>
           </button>
         </div>
@@ -207,25 +208,26 @@ export default function WorkspaceViewSwitcher({
   if (activeWorkspace === 'history') {
     return (
       <div className="space-y-6 max-w-6xl mx-auto py-2">
-        <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-300/70">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => onSelectWorkspace('overview')}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors"
+              className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/80 transition-colors"
               title="Return to Terminal Overview"
+              aria-label="Return to Terminal Overview"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-200">
                 <History className="h-4 w-4" />
               </div>
               <div>
-                <h1 className="text-base font-bold text-white tracking-tight">
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight">
                   Research History & Telemetry Archive
                 </h1>
-                <p className="text-[11px] text-zinc-400 font-mono">
+                <p className="text-xs text-slate-600 font-mono">
                   {researchHistory.length} Research Tasks Evaluated • Click Report to View Full Audit
                 </p>
               </div>
@@ -237,7 +239,7 @@ export default function WorkspaceViewSwitcher({
             onClick={() => onSelectWorkspace('overview')}
             className="btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5"
           >
-            <LayoutDashboard className="h-3.5 w-3.5 text-rose-500" />
+            <LayoutDashboard className="h-3.5 w-3.5 text-blue-600" />
             <span>Terminal Overview</span>
           </button>
         </div>

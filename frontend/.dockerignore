@@ -1,0 +1,9 @@
+# Exclude local dependencies, build artifacts, secrets, and VCS metadata
+node_modules/
+dist/
+dist-ssr/
+.env
+.env.*
+*.local
+*.log
+.git/
