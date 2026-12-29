@@ -64,3 +64,5 @@ backend/data/cache/
 # Backup service files
 backend/services/*_backup.py
 frontend/src/styles/research-report/ResearchReports (2).css
+
+.env.production
