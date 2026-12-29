@@ -1,4 +1,5 @@
-
+import logging
+from time import perf_counter
 from typing import Optional
 
 from services.company_domain_service import (
@@ -33,6 +34,7 @@ from services.official_announcement_service import (
     analyze_official_announcement
 )
 
+logger = logging.getLogger(__name__)
 
 # ==================================================
 # 1. PREPARE ARTICLE TEXT FOR FINBERT
@@ -366,14 +368,29 @@ def analyze_news_articles(
     # STEP 4: RUN FINBERT BATCH ANALYSIS
     # --------------------------------------------------
 
+
     sentiment_results = {}
 
     if sentiment_texts:
+
+        finbert_start = perf_counter()
+
+        logger.info(
+            "[NEWS] FinBERT batch started | articles=%s",
+            len(sentiment_texts)
+        )
 
         batch_result = run_component(
             analyze_financial_sentiment_batch,
             sentiment_texts
         )
+
+        logger.info(
+            "[NEWS] FinBERT batch finished | duration=%.2fs | success=%s",
+            perf_counter() - finbert_start,
+            batch_result.get("success", False)
+        )
+
 
         if batch_result["success"]:
 
@@ -437,6 +454,17 @@ def analyze_news_articles(
     analyzed_articles = []
 
     for index, article in enumerate(normalized_articles):
+
+        article_start = perf_counter()
+
+        if index == 0 or (index + 1) % 5 == 0 or index == len(normalized_articles) - 1:
+
+            logger.info(
+                "[NEWS] Article processing progress | article=%s/%s",
+                index + 1,
+                len(normalized_articles)
+            )
+
 
         # ----------------------------------------------
         # INVALID ARTICLE
@@ -815,6 +843,14 @@ def analyze_news_articles(
 
         analyzed_articles.append(article_result)
 
+        logger.info(
+            "[NEWS] Article processed | article=%s/%s | duration=%.2fs",
+            index + 1,
+            len(normalized_articles),
+            perf_counter() - article_start
+        )
+
+
     # --------------------------------------------------
     # STEP 6: INITIALIZE AGGREGATE STATISTICS
     # --------------------------------------------------
@@ -1066,15 +1102,41 @@ def analyze_company_news(
             "Company name cannot be empty."
         )
 
+
     # --------------------------------------------------
     # STEP 1: COLLECT FINANCIAL NEWS
     # --------------------------------------------------
 
-    news_data = collect_financial_news(
-        ticker=ticker,
-        market=market,
-        count=count
+    news_start = perf_counter()
+
+    logger.info(
+        "[NEWS] Starting Yahoo Finance retrieval | ticker=%s | market=%s | count=%s",
+        ticker,
+        market,
+        count
     )
+
+    try:
+        news_data = collect_financial_news(
+            ticker=ticker,
+            market=market,
+            count=count
+        )
+
+        logger.info(
+            "[NEWS] Yahoo Finance retrieval completed | ticker=%s | duration=%.2fs | articles=%s",
+            ticker,
+            perf_counter() - news_start,
+            len(news_data.get("news", [])) if isinstance(news_data, dict) else "invalid"
+        )
+
+    except Exception:
+        logger.exception(
+            "[NEWS] Yahoo Finance retrieval failed | ticker=%s | duration=%.2fs",
+            ticker,
+            perf_counter() - news_start
+        )
+        raise
 
     if not isinstance(news_data, dict):
 

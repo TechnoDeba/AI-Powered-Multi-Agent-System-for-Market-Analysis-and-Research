@@ -1,4 +1,5 @@
-
+import logging
+from time import perf_counter
 from typing import Any
 
 from agents.state import AgentExecutionState
@@ -6,6 +7,8 @@ from agents.state import AgentExecutionState
 from services.news_sentiment_service import (
     run_news_sentiment_analysis,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def run_news_agent(
@@ -79,21 +82,48 @@ def run_news_agent(
 
     agent_statuses[agent_name] = "Processing"
 
+
     # --------------------------------------------------
     # STEP 4: RUN NEWS SENTIMENT SERVICE
     # --------------------------------------------------
 
-    news_result = run_news_sentiment_analysis(
-        ticker=ticker,
-        market=market,
-        company_name=company_name,
-        count=50,
+    news_start = perf_counter()
+
+    logger.info(
+        "[NEWS AGENT] Started | ticker=%s | market=%s",
+        ticker,
+        market
     )
+
+    try:
+        news_result = run_news_sentiment_analysis(
+            ticker=ticker,
+            market=market,
+            company_name=company_name,
+            count=20,
+        )
+
+        logger.info(
+            "[NEWS AGENT] Completed | ticker=%s | duration=%.2fs",
+            ticker,
+            perf_counter() - news_start
+        )
+
+    except Exception:
+        logger.exception(
+            "[NEWS AGENT] Failed | ticker=%s | duration=%.2fs",
+            ticker,
+            perf_counter() - news_start
+        )
+        raise
 
     if not isinstance(news_result, dict) or not news_result:
         raise ValueError(
             "News Sentiment service returned an invalid result."
         )
+
+
+
 
     # --------------------------------------------------
     # STEP 5: VALIDATE COLLECTION STATUS
