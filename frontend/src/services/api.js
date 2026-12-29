@@ -1,8 +1,8 @@
 import axios from 'axios';
 
-// Base Axios instance pointing to the FastAPI backend
+// Base Axios instance pointing to the FastAPI backend (configurable via VITE_API_URL)
 const api = axios.create({
-  baseURL: 'http://localhost:8000/api',
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -122,6 +122,16 @@ export const researchAPI = {
     const response = await api.post('/research/start', taskData);
     return response.data;
   },
+  getSavedReports: async () => {
+    const response = await api.get('/research/reports');
+    return response.data;
+  },
+  downloadSavedMarkdown: async (reportId) => {
+    const response = await api.get(`/research/reports/${reportId}/markdown`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  },
 };
 
 // Specialized Multi-Agent API (Module 2 / Milestone 2)
@@ -168,6 +178,10 @@ export const agentsAPI = {
       params: { ticker, market, period },
       responseType: 'blob',
     });
+    return response.data;
+  },
+  getEvaluationMetrics: async () => {
+    const response = await api.get('/agents/evaluation-metrics');
     return response.data;
   },
 };

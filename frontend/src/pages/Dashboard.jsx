@@ -130,14 +130,45 @@ const Dashboard = () => {
   const [supervisorReport, setSupervisorReport] = useState(null);
   const [loadingSupervisor, setLoadingSupervisor] = useState(false);
 
+  // Module 9 & 10: Saved Reports & Evaluation Metrics State
+  const [savedReports, setSavedReports] = useState([]);
+  const [evalMetrics, setEvalMetrics] = useState(null);
+
+  const refreshHistoryAndMetrics = async () => {
+    try {
+      const [histRes, repRes, metRes] = await Promise.all([
+        researchAPI.getHistory(),
+        researchAPI.getSavedReports(),
+        agentsAPI.getEvaluationMetrics(),
+      ]);
+      if (histRes) setResearchHistory(histRes);
+      if (repRes) setSavedReports(repRes);
+      if (metRes) setEvalMetrics(metRes);
+    } catch (e) {
+      console.warn('History/Metrics refresh notice:', e);
+    }
+  };
+
   const handleRunSupervisor = async (researchGoal = null) => {
     setLoadingSupervisor(true);
     try {
+      let taskId = null;
+      try {
+        const createdTask = await researchAPI.startTask({
+          ticker: activeStock.ticker,
+          market: activeStock.market,
+          requested_period: preferences.analysis_period,
+        });
+        taskId = createdTask?.task_id || null;
+      } catch (e) {
+        console.warn('Task creation notice:', e);
+      }
+
       const res = await agentsAPI.runAll(
         activeStock.ticker,
         activeStock.market,
         preferences.analysis_period,
-        null,
+        taskId,
         researchGoal
       );
       setSupervisorReport(res);
@@ -145,6 +176,7 @@ const Dashboard = () => {
       if (res.technical) setTechnicalReport(res.technical);
       if (res.news_sentiment) setNewsReport(res.news_sentiment);
       if (res.risk_analysis) setRiskReport(res.risk_analysis);
+      await refreshHistoryAndMetrics();
     } catch (err) {
       console.warn('Supervisor orchestrator notice:', err);
     } finally {
@@ -159,12 +191,26 @@ const Dashboard = () => {
   const handleGenerateReport = async () => {
     setLoadingReport(true);
     try {
+      let taskId = null;
+      try {
+        const createdTask = await researchAPI.startTask({
+          ticker: activeStock.ticker,
+          market: activeStock.market,
+          requested_period: preferences.analysis_period,
+        });
+        taskId = createdTask?.task_id || null;
+      } catch (e) {
+        console.warn('Report task creation notice:', e);
+      }
+
       const res = await agentsAPI.getReport(
         activeStock.ticker,
         activeStock.market,
-        preferences.analysis_period
+        preferences.analysis_period,
+        taskId
       );
       setConsolidatedReport(res);
+      await refreshHistoryAndMetrics();
     } catch (err) {
       console.warn('Report generation notice:', err);
     } finally {
@@ -336,12 +382,7 @@ const Dashboard = () => {
         console.warn('Watchlist load error:', err);
       }
 
-      try {
-        const historyRes = await researchAPI.getHistory();
-        if (historyRes) setResearchHistory(historyRes);
-      } catch (err) {
-        console.warn('Research history load error:', err);
-      }
+      await refreshHistoryAndMetrics();
 
       fetchCompleteAnalysis(defaultTicker, initialMarket, initialPeriod);
     };
@@ -1249,60 +1290,155 @@ const Dashboard = () => {
             </div>
           )}
 
-          {/* SECTION 5: RESEARCH HISTORY */}
+          {/* SECTION 5: RESEARCH HISTORY, SAVED REPORTS & EVALUATION METRICS (Module 9 & 10) */}
           {activeSection === 'history' && (
-            <div className={`border rounded-2xl p-5 space-y-4 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-mono font-bold uppercase tracking-wider">User Research History</h2>
-                <span className="text-xs font-mono text-slate-400">{researchHistory.length} Tasks Recorded</span>
-              </div>
-              {researchHistory.length === 0 ? (
-                <div className="p-8 text-center text-xs font-mono text-slate-400">
-                  No research tasks recorded yet. Click "Save Research Task" in the top bar to save a research task.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs font-mono">
-                    <thead>
-                      <tr className="border-b border-slate-800 text-slate-400 uppercase">
-                        <th className="py-2.5 px-3">Task ID</th>
-                        <th className="py-2.5 px-3">Ticker</th>
-                        <th className="py-2.5 px-3">Market</th>
-                        <th className="py-2.5 px-3">Period</th>
-                        <th className="py-2.5 px-3">Status</th>
-                        <th className="py-2.5 px-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/40">
-                      {researchHistory.map((task) => (
-                        <tr key={task.task_id}>
-                          <td className="py-2.5 px-3 text-slate-400">#{task.task_id}</td>
-                          <td className="py-2.5 px-3 font-bold">{task.ticker}</td>
-                          <td className="py-2.5 px-3 text-sky-400">{task.market}</td>
-                          <td className="py-2.5 px-3">{task.requested_period || '1 Year'}</td>
-                          <td className="py-2.5 px-3">
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[10px]">
-                              {task.status}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <button
-                              onClick={() => {
-                                fetchCompleteAnalysis(task.ticker, task.market, task.requested_period || preferences.analysis_period);
-                                setActiveSection('overview');
-                              }}
-                              className="text-sky-400 hover:underline font-bold cursor-pointer inline-flex items-center space-x-1"
-                            >
-                              <span>Load in Workspace</span>
-                              <ExternalLink className="h-3 w-3" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+            <div className="space-y-6">
+              {/* Module 10: Live System Evaluation Metrics */}
+              {evalMetrics && (
+                <div className={`border rounded-2xl p-5 space-y-4 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-mono font-bold uppercase tracking-wider">System Evaluation Metrics (Module 10)</h2>
+                      <p className="text-xs text-slate-400 mt-0.5">Computed live from PostgreSQL tasks, agent results, citations & saved reports.</p>
+                    </div>
+                    <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                      {evalMetrics.report_completeness_sections}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+                    <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Task Completion</div>
+                      <div className="text-lg font-mono font-bold text-emerald-400 mt-0.5">{evalMetrics.task_completion_rate_pct}%</div>
+                    </div>
+                    <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Agent Reliability</div>
+                      <div className="text-lg font-mono font-bold text-sky-400 mt-0.5">{evalMetrics.agent_completion_rate_pct}%</div>
+                    </div>
+                    <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Citation Coverage</div>
+                      <div className="text-lg font-mono font-bold text-emerald-400 mt-0.5">{evalMetrics.citation_coverage_pct}%</div>
+                    </div>
+                    <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Avg Latency</div>
+                      <div className="text-lg font-mono font-bold text-sky-400 mt-0.5">
+                        {evalMetrics.avg_response_time_sec !== null ? `${evalMetrics.avg_response_time_sec}s` : 'N/A'}
+                      </div>
+                    </div>
+                    <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Cost / Report</div>
+                      <div className="text-lg font-mono font-bold text-emerald-400 mt-0.5">${evalMetrics.operational_cost_per_report_usd.toFixed(2)}</div>
+                    </div>
+                    <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Citations Stored</div>
+                      <div className={`text-lg font-mono font-bold mt-0.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>{evalMetrics.total_source_citations}</div>
+                    </div>
+                  </div>
                 </div>
               )}
+
+              {/* Module 9: Previous Saved Consolidated Reports */}
+              <div className={`border rounded-2xl p-5 space-y-4 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-mono font-bold uppercase tracking-wider">Previous Research Reports ({savedReports.length})</h2>
+                  <span className="text-xs font-mono text-slate-400">Persisted in PostgreSQL</span>
+                </div>
+                {savedReports.length === 0 ? (
+                  <div className="p-6 text-center text-xs font-mono text-slate-400">
+                    No consolidated reports saved yet. Open the <strong>Research Report</strong> tab and click <strong>Generate Report</strong> to persist one.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {savedReports.map((rep) => (
+                      <div key={rep.report_id} className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${isDark ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                        <div className="space-y-1 max-w-2xl">
+                          <div className="flex items-center space-x-2 text-xs font-mono">
+                            <span className="font-bold text-sky-400">Report #{rep.report_id}</span>
+                            <span className="font-bold">{rep.ticker} ({rep.market})</span>
+                            <span className="text-slate-400">• {rep.requested_period}</span>
+                            {rep.created_at && <span className="text-slate-500">• {new Date(rep.created_at).toLocaleString()}</span>}
+                          </div>
+                          <p className={`text-xs line-clamp-2 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{rep.summary}</p>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={async () => {
+                              const blob = await researchAPI.downloadSavedMarkdown(rep.report_id);
+                              triggerBlobDownload(blob, `${rep.ticker}_Saved_Report_${rep.report_id}.md`);
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-400 text-xs font-mono font-bold cursor-pointer hover:bg-sky-500/20"
+                          >
+                            Download .MD
+                          </button>
+                          <button
+                            onClick={() => {
+                              fetchCompleteAnalysis(rep.ticker, rep.market, rep.requested_period || preferences.analysis_period);
+                              setActiveSection('report');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold cursor-pointer"
+                          >
+                            Open Ticker
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Research Tasks Table */}
+              <div className={`border rounded-2xl p-5 space-y-4 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-mono font-bold uppercase tracking-wider">User Research History</h2>
+                  <span className="text-xs font-mono text-slate-400">{researchHistory.length} Tasks Recorded</span>
+                </div>
+                {researchHistory.length === 0 ? (
+                  <div className="p-8 text-center text-xs font-mono text-slate-400">
+                    No research tasks recorded yet. Click "Save Research Task" in the top bar to save a research task.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs font-mono">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-slate-400 uppercase">
+                          <th className="py-2.5 px-3">Task ID</th>
+                          <th className="py-2.5 px-3">Ticker</th>
+                          <th className="py-2.5 px-3">Market</th>
+                          <th className="py-2.5 px-3">Period</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-3 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/40">
+                        {researchHistory.map((task) => (
+                          <tr key={task.task_id}>
+                            <td className="py-2.5 px-3 text-slate-400">#{task.task_id}</td>
+                            <td className="py-2.5 px-3 font-bold">{task.ticker}</td>
+                            <td className="py-2.5 px-3 text-sky-400">{task.market}</td>
+                            <td className="py-2.5 px-3">{task.requested_period || '1 Year'}</td>
+                            <td className="py-2.5 px-3">
+                              <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[10px]">
+                                {task.status}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <button
+                                onClick={() => {
+                                  fetchCompleteAnalysis(task.ticker, task.market, task.requested_period || preferences.analysis_period);
+                                  setActiveSection('overview');
+                                }}
+                                className="text-sky-400 hover:underline font-bold cursor-pointer inline-flex items-center space-x-1"
+                              >
+                                <span>Load in Workspace</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
