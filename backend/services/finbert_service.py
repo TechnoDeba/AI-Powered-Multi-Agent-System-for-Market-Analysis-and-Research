@@ -1,5 +1,8 @@
+
 from threading import Lock
+
 import torch
+
 from transformers import (
     AutoTokenizer,
     AutoModelForSequenceClassification
@@ -12,8 +15,8 @@ from transformers import (
 
 MODEL_NAME = "ProsusAI/finbert"
 
-BATCH_SIZE = 16
-MAX_LENGTH = 512
+BATCH_SIZE = 2
+MAX_LENGTH = 256
 
 LABEL_MAPPING = {
     0: "positive",
@@ -34,10 +37,27 @@ class FinBERTService:
 
         self.device = torch.device("cpu")
 
+        # Limit CPU thread usage to reduce resource overhead.
+        torch.set_num_threads(1)
+
+        # Inter-op threads must be configured before
+        # PyTorch starts inter-op parallel work.
+        try:
+            torch.set_num_interop_threads(1)
+
+        except RuntimeError as error:
+
+            print(
+                "FinBERT inter-op thread setting was already initialized:",
+                error
+            )
+
+        # Load tokenizer.
         self.tokenizer = AutoTokenizer.from_pretrained(
             MODEL_NAME
         )
 
+        # Load pretrained FinBERT model.
         self.model = AutoModelForSequenceClassification.from_pretrained(
             MODEL_NAME
         )
