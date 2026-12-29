@@ -1,106 +1,111 @@
-# 📈 MarketMind AI – AI-Powered Multi-Agent System for Market Analysis and Research
+# MarketMind AI
 
-MarketMind AI is a web-based stock market analysis and research platform designed to help users explore stock market data, monitor stocks, analyze historical price movements, and organize their investment research.
+### AI-Powered Multi-Agent System for Stock Market Analysis & Research
 
-The platform combines financial data, interactive visualizations, and AI-oriented research capabilities to provide a centralized stock research experience.
+MarketMind AI is an intelligent stock research platform designed to simplify financial market analysis through AI-powered agents, machine learning models, and automated research workflows.
 
-## ✨ Features
+The platform combines technical analysis, fundamental analysis, news sentiment, peer comparison, stock prediction, and risk assessment to generate comprehensive stock research reports.
 
-### 1. User Authentication
+---
 
-- User registration and login.
-- JWT-based authentication.
-- Password hashing for security.
-- Google authentication integration.
+## Overview
 
-### 2. Market Analysis
+MarketMind AI uses a multi-agent architecture to analyze stocks from multiple perspectives. Each specialized agent performs a dedicated analytical task, while a supervisor coordinates the workflow and consolidates the results into a unified research report.
 
-- Live stock price lookup using Yahoo Finance data.
-- Search stocks using company names or ticker symbols.
-- Support for NSE, BSE, NASDAQ, and NYSE.
-- Historical stock price visualization.
-- Stock comparison charts.
-- Market gainers and losers.
+The goal is to make complex financial research more structured, accessible, and data-driven.
 
-### 3. Watchlist Management
+## Key Features
 
-- Search and save stocks.
-- View saved stocks.
-- Remove stocks from the watchlist.
-- Monitor saved stock prices.
+### Multi-Agent Stock Research
 
-### 4. AI Research and Analysis
+- **Technical Analysis:** Evaluates price movements, technical indicators, and historical market trends.
+- **Fundamental Analysis:** Examines financial performance, company fundamentals, and valuation-related metrics.
+- **News Sentiment Analysis:** Uses FinBERT-based NLP to assess financial news sentiment.
+- **Peer Comparison:** Identifies comparable companies and evaluates relative performance.
+- **Stock Prediction:** Uses machine learning models to generate experimental price forecasts.
+- **Risk Analysis:** Evaluates volatility, maximum drawdown, beta, and other financial risk indicators.
 
-- Financial research functionality.
-- Research task management.
-- Research history.
-- Analysis reports and PDF downloads.
+### Machine Learning & AI
 
-### 5. User Preferences
+- FinBERT-based financial sentiment analysis.
+- Machine learning-powered stock prediction.
+- Experimental ML volatility forecasting.
+- ML-based risk classification.
+- Historical market data analysis.
 
-- Select preferred stock exchange.
-- Configure research periods.
-- Save user preferences.
+### Research Reports
 
-### 6. Dashboard
+- Consolidated stock research reports.
+- Historical stock performance visualizations.
+- Risk and volatility analysis.
+- Agent execution status and workflow timing.
+- Exportable research reports.
 
-- Interactive dashboard.
-- Market overview.
-- Stock charts and visualizations.
-- Light and dark mode.
-- Account information.
+### Research Management
 
-## 🛠️ Technology Stack
+- User authentication and protected access.
+- Saved research history.
+- Background research task execution.
+- Persistent research results.
 
-| Component         | Technologies             |
-| ----------------- | ------------------------ |
-| Frontend          | React.js, Vite           |
-| Styling           | CSS                      |
-| Backend           | Python, FastAPI          |
-| Database          | PostgreSQL               |
-| Authentication    | JWT, bcrypt              |
-| Financial Data    | Yahoo Finance (yfinance) |
-| Charts            | Recharts                 |
-| API Communication | Axios                    |
-| Version Control   | Git and GitHub           |
+## Technology Stack
 
-## 📂 Project Structure
+| Component         | Technologies                       |
+| ----------------- | ---------------------------------- |
+| Frontend          | React, Vite, JavaScript, CSS       |
+| Backend           | Python, FastAPI                    |
+| Database          | PostgreSQL, SQLAlchemy             |
+| AI Orchestration  | LangGraph                          |
+| NLP               | FinBERT, Hugging Face Transformers |
+| Machine Learning  | Scikit-learn                       |
+| Data Processing   | Pandas, NumPy                      |
+| Authentication    | JWT, bcrypt                        |
+| Visualization     | Recharts                           |
+| API Communication | Axios                              |
+
+## System Architecture
+
+The research workflow follows a supervisor-based multi-agent architecture.
+
+1. A user submits a stock research request.
+2. The supervisor prepares the research task and collects stock market data.
+3. Technical, fundamental, and news sentiment agents perform their analyses.
+4. Peer comparison and stock prediction are executed.
+5. The risk analysis agent evaluates financial and market risks.
+6. The supervisor consolidates the outputs into a comprehensive research report.
+7. Results are saved and made available through the frontend.
+
+## Project Structure
 
 ```text
 MarketMind-AI/
 │
 ├── backend/
+│   ├── agents/
 │   ├── routes/
 │   ├── services/
-│   ├── auth.py
-│   ├── config.py
-│   ├── database.py
-│   ├── models.py
-│   ├── schemas.py
-│   ├── main.py
-│   └── requirements.txt
+│   ├── models/
+│   ├── migrations/
+│   └── main.py
 │
 ├── frontend/
-│   ├── public/
 │   ├── src/
 │   │   ├── components/
 │   │   ├── pages/
-│   │   ├── services/
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── package.json
-│   └── vite.config.js
+│   │   └── styles/
+│   └── package.json
 │
-├── dashboard images/
-│
+├── README.md
 └── .gitignore
 ```
 
-## ⚙️ Installation and Setup
+## Getting Started
 
 ### Prerequisites
 
-- Python 3.x
+Make sure you have the following installed:
+
+- Python 3.10+
 - Node.js and npm
 - PostgreSQL
 - Git
@@ -108,7 +113,7 @@ MarketMind-AI/
 ### 1. Clone the Repository
 
 ```bash
-git clone -b Debajit-Pramanick https://github.com/springboardmentor23232a-eng/AI-Powered-Multi-Agent-System-for-Market-Analysis-and-Research.git
+git clone https://github.com/springboardmentor23232a-eng/AI-Powered-Multi-Agent-System-for-Market-Analysis-and-Research.git
 
 cd AI-Powered-Multi-Agent-System-for-Market-Analysis-and-Research
 ```
@@ -117,36 +122,28 @@ cd AI-Powered-Multi-Agent-System-for-Market-Analysis-and-Research
 
 ```bash
 cd backend
-```
 
-Create and activate a Python virtual environment:
-
-```bash
-python3 -m venv .venv
+python -m venv .venv
 source .venv/bin/activate
-```
 
-Install dependencies:
-
-```bash
 pip install -r requirements.txt
 ```
 
-Configure your PostgreSQL database and backend environment variables according to `backend/config.py`.
+Configure your environment variables and PostgreSQL database connection using your local environment configuration.
 
 Start the backend:
 
 ```bash
-uvicorn main:app
+uvicorn main:app --reload
 ```
 
-Backend URL:
+Backend API:
 
 ```text
-http://127.0.0.1:8000/
+http://127.0.0.1:8000
 ```
 
-API Documentation:
+Interactive API documentation:
 
 ```text
 http://127.0.0.1:8000/docs
@@ -158,87 +155,34 @@ Open another terminal:
 
 ```bash
 cd frontend
-```
 
-Install dependencies:
-
-```bash
 npm install
-```
-
-Configure the frontend environment variables if required.
-
-Start the development server:
-
-```bash
 npm run dev
 ```
 
-Frontend URL:
+The Vite development server will display the local frontend URL in your terminal.
 
-```text
-http://localhost:5173/
-```
+## Important Notes
 
-## 📸 Dashboard Screenshots
+- Stock market data availability depends on the configured data providers.
+- Machine learning predictions are experimental estimates, not guaranteed outcomes.
+- Financial analysis and risk metrics are informational and should not be treated as investment recommendations.
+- Some analytical results may be unavailable when source data is incomplete.
 
-The project includes dashboard screenshots in the `dashboard images` directory.
+## Future Enhancements
 
-These demonstrate the application's interface, market overview, stock charts, and other features.
+- Enhanced model evaluation and prediction reliability.
+- Additional financial datasets and market coverage.
+- Improved research workflow observability.
+- Expanded analytical visualizations.
+- Further optimization of multi-agent execution.
 
-## 📸 Application Screenshots
-
-### 1. Stock Search
-
-![Stock Comparison](./dashboard%20images/Screenshot%202026-11-15%20at%201.36.04%20PM.png)
-
-### 2. Market Analysis
-
-![Market Analysis](./dashboard%20images/Screenshot%202026-11-15%20at%201.30.38%20PM.png)
-
-### 3. Stock Charts
-
-![User Dashboard](./dashboard%20images/Screenshot%202026-11-15%20at%202.49.30%20PM.png)
-
-### 4. Stock Comparison
-
-![Dashboard Overview](./dashboard%20images/Screenshot%202026-11-15%20at%202.50.00%20PM.png)
-
-### 5. User Preferences
-
-![Market Movers](./dashboard%20images/Screenshot%202026-11-15%20at%201.36.35%20PM.png)
-
-### 6. Watchlist
-
-![Watchlist](./dashboard%20images/Screenshot%202026-11-15%20at%201.36.58%20PM.png)
-
-### 7. User Dashboard
-
-![Stock Charts](./dashboard%20images/Screenshot%202026-11-15%20at%201.35.36%20PM.png)
-## 🔐 Security
-
-- Password hashing.
-- JWT-based authentication.
-- Environment variables for sensitive configuration.
-- Git ignore rules to prevent accidental uploading of secrets.
-
-**Never commit `.env` files, database passwords, API keys, or JWT secrets.**
-
-## 🚀 Future Enhancements
-
-- Advanced AI-powered financial research agents.
-- More comprehensive stock market prediction models.
-- Portfolio tracking and performance analysis.
-- Advanced financial indicators.
-- Improved real-time market monitoring.
-- More intelligent investment research recommendations.
-
-## 👨‍💻 Author
+## Author
 
 **Debajit Pramanick**
 
-GitHub: https://github.com/TechnoDeba
+GitHub: [TechnoDeba](https://github.com/TechnoDeba)
 
----
+## License
 
-_MarketMind AI – Bringing Market Data, Analysis, and Research Together._
+This project is currently maintained as a development project. Licensing terms can be added when a license is selected.
