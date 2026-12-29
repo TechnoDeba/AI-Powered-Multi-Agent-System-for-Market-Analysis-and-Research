@@ -10,6 +10,7 @@ from ..deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax").lower()
 
 @router.post("/register", status_code=201)
 def register(data: RegisterIn, db: Session = Depends(get_db)):
@@ -31,14 +32,14 @@ def login(data: LoginIn, response: Response, db: Session = Depends(get_db)):
     token = create_access_token(user.user_id)
     response.set_cookie(
         key="access_token", value=token,
-        httponly=True, secure=COOKIE_SECURE, samesite="lax",
+        httponly=True, secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE,
         max_age=EXPIRE_MINUTES * 60,
     )
     return user
 
 @router.post("/logout")
 def logout(response: Response):
-    response.delete_cookie("access_token")
+    response.delete_cookie("access_token", secure=COOKIE_SECURE, samesite=COOKIE_SAMESITE, httponly=True)
     return {"message": "Logged out."}
 
 @router.get("/me", response_model=UserOut)
