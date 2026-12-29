@@ -1,3 +1,6 @@
+
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -28,9 +31,16 @@ Base.metadata.create_all(bind=engine)
 
 
 # CORS configuration
+# Local development URLs are used by default.
+# Production frontend URLs will be configured through
+# the FRONTEND_URLS environment variable on Render.
 origins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173"
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_URLS",
+        "http://localhost:5173,http://127.0.0.1:5173"
+    ).split(",")
+    if origin.strip()
 ]
 
 
@@ -52,7 +62,7 @@ app.include_router(preferences_router)
 app.include_router(agents_router)
 
 
-# New experimental prediction route
+# Experimental prediction route
 app.include_router(prediction_router)
 
 
