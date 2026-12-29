@@ -1,77 +1,62 @@
 # AlphaAgent: AI-Powered Multi-Agent Stock Research & Analysis Platform
 
 > **Infosys Springboard Virtual Internship Project**  
-> An autonomous, quantitative equity research workspace combining real-time market data, interactive risk metrics, technical indicators, and persistent user workspaces.
+> A production-ready, full-stack multi-agent equity research platform combining live market feeds, LangGraph orchestration, fundamental & technical analysis, news sentiment intelligence, risk modeling, and downloadable PDF/Markdown research reports.
 
 ---
 
 ## 📌 Project Overview
 
-**AlphaAgent** is a full-stack, enterprise-grade equity research platform designed to automate financial data gathering, quantitative modeling, risk auditing, and multi-exchange market tracking.
-
-Built as part of the **Infosys Springboard Virtual Internship**, this repository hosts the complete implementation of **Module 1: User Authentication & Foundation Workspace**, fully connected to a **FastAPI** backend, a **PostgreSQL** relational database, and an interactive **React + Vite** frontend powered by live market feeds from **Yahoo Finance**.
+**AlphaAgent** is an end-to-end **AI-Powered Multi-Agent Stock Research Analyst** built with **FastAPI**, **LangGraph**, **PostgreSQL**, and **React + Vite + Plotly**. Users can search any publicly traded company across **NSE, BSE, NASDAQ, and NYSE**, run specialized autonomous agents on 100% live Yahoo Finance feeds, inspect cross-agent contradictions, and export citation-backed PDF/Markdown reports.
 
 ---
 <img width="1837" height="837" alt="Screenshot 2026-11-14 231137" src="https://github.com/user-attachments/assets/94f8b631-c554-4d22-bebc-97d361485403" />
 <img width="1886" height="866" alt="Screenshot 2026-11-14 231254" src="https://github.com/user-attachments/assets/92ff8035-adac-415b-87fe-cf2e7ac5f507" />
 
+---
 
+## 🚀 Complete Module Architecture (Modules 1 – 10)
 
+### 1. User Authentication & Research Workspace (Module 1)
+- **Bcrypt + JWT Authentication:** Stateless HS256 JWT tokens, 5-point password complexity validation, interactive strength meter, and Google Identity Services (`OAuth 2.0`).
+- **7-Table PostgreSQL Schema:** `users`, `user_preferences`, `saved_stocks`, `research_tasks`, `agent_results`, `source_documents`, and `research_reports`.
 
-## 🚀 Key Features Implemented (Module 1 Scope)
+### 2. Stock Search & Market Data Collection (Module 2)
+- **Dynamic Company & Ticker Search:** Live `yf.Search` lookup across NSE (`.NS`), BSE (`.BO`), NASDAQ, and NYSE.
+- **OHLCV Validation (`validate_and_clean_ohlcv`):** Automatically cleans duplicate dates, missing `NaN` rows, and inconsistent candles.
+- **Financial Statements & Interactive Charts:** Income Statement, Balance Sheet, Cash Flow, and Plotly OHLCV + Volume Histogram.
 
-### 1. Enterprise User Authentication & Security
-- **Bcrypt Password Hashing:** Secure one-way hashing with dynamic salt generation; plaintext passwords are never persisted.
-- **Stateless JWT Authorization:** Issues signed JSON Web Tokens (`HS256`) stored in browser storage for authenticated sessions and route protection.
-- **Strict 5-Point Password Complexity Enforcement:**
-  - Minimum 8 characters.
-  - At least one uppercase letter (`A-Z`).
-  - At least one lowercase letter (`a-z`).
-  - At least one numeric digit (`0-9`).
-  - At least one special symbol (`!@#$%^&*`).
-- **Interactive Password Strength Meter:** Visual real-time indicator (Weak, Moderate, Strong) with a dynamic criteria checklist.
-- **✨ 1-Click "Suggest Strong Password" Generator:** Generates high-entropy 12-character cryptographic passwords and auto-fills both fields.
+### 3. Fundamental Analysis Agent (Module 3)
+- Computes Trailing P/E, P/B, ROE, Net/Operating Margins, Debt-to-Equity, Current Ratio, and YoY Revenue/Earnings growth.
+- Multi-year historical performance comparison, dynamic peer benchmarking, quantitative score breakdown, and missing-data audit.
 
-### 2. Official Google OAuth 2.0 Integration (Google Identity Services)
-- Direct integration with Google Cloud Platform OAuth 2.0 client via Google Identity Services (`GSI`) SDK.
-- **Authentic Account Picker:** Native Google popup showing accounts logged into the user's browser.
-- **Strict Log In Verification (`/login`):** If an unregistered Google email is selected, it displays a clear `"Account Not Found"` warning and routes the user to create an account.
-- **Instant Registration (`/register`):** Signing in on the registration page automatically provisions a PostgreSQL user record, seeds default preferences, and enters the dashboard.
+### 4. Technical Analysis Agent (Module 4)
+- Uses a 2-year lookback window to compute **SMA (20, 50, 200)**, **EMA (12, 26, 50)**, **Golden/Death Cross**, **Wilder's RSI (14)**, **MACD (12, 26, 9)**, **Bollinger Bands (20, 2σ)**, Annualized Volatility, and Return Distribution Histogram.
+- Predefined condition matrix with interactive Plotly subplots and mandatory non-prediction disclaimer.
 
-### 3. Persistent PostgreSQL Relational Architecture
-Normalized schema with 7 dedicated relational tables:
-1. `users` — Primary user credentials and identities.
-2. `user_preferences` — User-specific default market and analysis period preferences.
-3. `saved_stocks` — User-curated watchlist with exchange mapping.
-4. `research_tasks` — User research task tracking and status history.
-5. `agent_results` — Multi-agent quantitative outputs (Module 2+ foundation).
-6. `source_documents` — Financial filings and data source citations.
-7. `research_reports` — Compiled multi-agent equity dossiers.
+### 5. News & Sentiment Analysis Agent (Module 5)
+- Retrieves live Yahoo Finance headlines with strict ticker/company relevance filtering and timestamp parsing.
+- Word-boundary sentiment classification (`POSITIVE`, `NEGATIVE`, `NEUTRAL`, polarity `-1.0` to `+1.0`), corporate event categorization (*Earnings, M&A, Regulatory, Expansion, Dividends, Analyst*) with *"Why It Matters"* insights, conflicting-report detection, and speculative-language audit.
 
-### 4. Real-Time Market Data Engine (Yahoo Finance)
-- **Multi-Exchange Compatibility:** Automatic ticker normalization:
-  - **NSE (India):** Suffixes `.NS` (e.g. `RELIANCE.NS`, `INFY.NS`).
-  - **BSE (India):** Suffixes `.BO` (e.g. `TCS.BO`).
-  - **NASDAQ & NYSE (US):** Direct global ticker routing (e.g. `AAPL`, `MSFT`, `JPM`).
-- **Live Fundamental Ratios:** Real-time extraction of Trailing P/E, Price-to-Book (P/B), Return on Equity (ROE), Debt-to-Equity, Market Capitalization, and 52-Week Range.
-- **Live Index Ticker Tape:** Real-time top navigation bar displaying live values for NIFTY 50, SENSEX, NASDAQ, S&P 500, Brent Crude, and Gold.
+### 6. Risk Analysis Agent (Module 6)
+- Computes Historical Volatility (daily & annualized), Maximum Drawdown + Underwater Curve, Financial & Sector-Related Risks, and Cross-Agent Conflict Detection.
+- Audits missing/outdated information, scores combined research reliability (`0–100`), and models volatility-calibrated **Bull / Base / Bear** scenarios.
 
-### 5. Dynamic Timeframe Analytics & Quantitative Modeling
-Unlike static platforms, changing the analysis timeframe (**1 Month, 3 Months, 6 Months, 1 Year, 5 Years**) recalculates every quantitative signal in real-time:
-- **Technical Signals:** SMA 50, SMA 200, RSI (14-period), MACD (12, 26, 9), and Annualized Volatility.
-- **Dynamic Risk Metrics:**
-  - **Maximum Drawdown:** Calculated peak-to-trough drop over the requested timeframe.
-  - **Horizon Return:** Exact percentage capital gain/loss over the selected window.
-  - **Adaptive Period High/Low:** Top ribbon card dynamically switches between `1 Month High/Low` and `52W High/Low`.
+### 7. Supervisor Agent & LangGraph Orchestration (Module 7)
+- Built on **LangGraph `StateGraph`** (`SupervisorState` with conditional routing edges).
+- Plans dynamic research steps, validates every agent output against Pydantic schemas, executes bounded retries (`max_retries=2`), marks unavailable feeds honestly without fabricating data, and persists `AgentResult` & `SourceDocument` rows to PostgreSQL.
 
-### 6. Real-Time Financial News Intelligence
-- Streaming real-time headlines directly from Yahoo Finance API for the currently inspected stock.
-- Displays news publisher, publication time, and direct verified external source links.
+### 8. AI-Powered Research Report Generation (Module 8)
+- Consolidates all 4 agents into an 8-section research dossier clearly separating **`[FACTUAL DATA]`**, **`[CALCULATED METRICS]`**, and **`[AI INTERPRETATION]`**.
+- Exports directly to styled **A4 PDF** (`reportlab`) and **Markdown (`.md`)** with source links, timestamps, conflicts, and limitations.
 
-### 7. Interactive Watchlist & Research Task History
-- Add any stock symbol across NSE, BSE, NASDAQ, or NYSE with live quote validation.
-- Remove stocks with instant PostgreSQL database sync.
-- "Run Agent Research" initiates an equity audit task logged to the database.
+### 9. Dashboard, Saved Reports & History (Module 9)
+- Unified sidebar workspace with live Watchlist, Research Task History, Saved Consolidated Reports (`research_reports`), and 1-click `.md` / `.pdf` re-export.
+
+### 10. Testing, Evaluation Metrics & Deployment (Module 10)
+- **Live Evaluation Metrics (`/api/agents/evaluation-metrics`):** Computes Task Completion Rate, Agent Reliability, Citation Coverage, Average Latency, and Operational Cost (`$0.00`).
+- **Automated Test Suite (`pytest`):** 15 unit, schema, mathematical, LangGraph retry, PDF export, and FastAPI `TestClient` integration tests.
+- **Docker & CI/CD:** Production `Dockerfile`s, Nginx SPA + `/api/` reverse proxy, `docker-compose.yml`, `.env.example`, and GitHub Actions CI.
 
 ---
 
@@ -79,207 +64,146 @@ Unlike static platforms, changing the analysis timeframe (**1 Month, 3 Months, 6
 
 | Layer | Technologies Used |
 | :--- | :--- |
-| **Backend Framework** | Python 3.10+, FastAPI (Asynchronous REST API) |
-| **Database & ORM** | PostgreSQL 18, SQLAlchemy 2.0, Psycopg2-binary |
+| **Backend & Orchestration** | Python 3.10+, FastAPI, Pydantic v2, LangGraph |
+| **Database & ORM** | PostgreSQL 16/18, SQLAlchemy 2.0, Psycopg2-binary |
 | **Security & Auth** | Passlib, Bcrypt, Python-Jose (JWT), Google Identity Services |
-| **Financial Data & Math** | Yahoo Finance (`yfinance`), Pandas, NumPy |
-| **Frontend Framework** | React 19, Vite 6, Tailwind CSS v4 |
-| **Icons & UI** | Lucide React |
+| **Financial Data & Export** | Yahoo Finance (`yfinance`), Pandas, NumPy, ReportLab (PDF) |
+| **Frontend & Charts** | React 19, Vite, Tailwind CSS v4, Plotly.js, Lucide React |
+| **Testing & DevOps** | Pytest, FastAPI TestClient, Docker, Docker Compose, Nginx, GitHub Actions |
 
 ---
 
 ## 📁 Repository Structure
 
 ```
+├── .github/workflows/
+│   └── ci.yml                       # GitHub Actions CI (pytest + vite build)
 ├── backend/
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── auth.py              # JWT tokens, password hashing & dependencies
-│   │   ├── config.py            # Environment configuration settings
-│   │   ├── database.py          # SQLAlchemy engine & session maker
-│   │   ├── main.py              # FastAPI application entrypoint & CORS
-│   │   ├── models.py            # SQLAlchemy PostgreSQL database models (7 tables)
-│   │   ├── schemas.py           # Pydantic v2 validation schemas
+│   │   ├── agents/
+│   │   │   ├── base_agent.py        # Shared base agent contract
+│   │   │   ├── fundamental_agent.py # Module 3: Fundamental Analysis Agent
+│   │   │   ├── technical_agent.py   # Module 4: Technical Analysis Agent
+│   │   │   ├── news_agent.py        # Module 5: News & Sentiment Agent
+│   │   │   ├── risk_agent.py        # Module 6: Risk Analysis Agent
+│   │   │   ├── orchestrator.py      # Module 7: LangGraph Supervisor Agent
+│   │   │   └── report_agent.py      # Module 8: Report Generation + PDF/MD Export
 │   │   ├── routers/
-│   │   │   ├── auth.py          # /api/auth (Register, Login, Google OAuth, Profile)
-│   │   │   ├── market.py        # /api/market (Live quotes, history, technical analysis)
-│   │   │   ├── preferences.py   # /api/preferences (User market & timeframe preferences)
-│   │   │   ├── research.py      # /api/research (Research tasks & history audit log)
-│   │   │   └── watchlist.py     # /api/watchlist (CRUD user saved stocks)
-│   │   └── services/
-│   │       └── market_data.py   # Yahoo Finance service & quantitative calculations
-│   ├── .env.example             # Backend environment template
-│   └── requirements.txt         # Backend Python dependencies
+│   │   │   ├── agents.py            # /api/agents/* endpoints + evaluation metrics
+│   │   │   ├── auth.py              # /api/auth/* (Register, Login, Google OAuth)
+│   │   │   ├── market.py            # /api/market/* (Quotes, history, tape)
+│   │   │   ├── preferences.py       # /api/preferences
+│   │   │   ├── research.py          # /api/research/* (Tasks & saved reports)
+│   │   │   ├── stock_routes.py      # /api/stocks/* (Search, OHLCV, financials)
+│   │   │   └── watchlist.py         # /api/watchlist CRUD
+│   │   ├── services/
+│   │   │   └── market_data.py       # Live Yahoo Finance & OHLCV validation
+│   │   ├── utils/
+│   │   │   └── time_series_analysis.py
+│   │   ├── auth.py                  # JWT & bcrypt utilities
+│   │   ├── config.py                # Environment configuration
+│   │   ├── database.py              # SQLAlchemy engine & session
+│   │   ├── main.py                  # FastAPI entrypoint, CORS & logging
+│   │   ├── models.py                # PostgreSQL ORM models (7 tables)
+│   │   └── schemas.py               # Pydantic schemas
+│   ├── tests/
+│   │   ├── test_api_integration.py  # FastAPI TestClient integration tests
+│   │   ├── test_fundamental_agent.py
+│   │   ├── test_news_agent.py
+│   │   ├── test_report_agent.py
+│   │   ├── test_risk_agent.py
+│   │   ├── test_supervisor_agent.py
+│   │   └── test_technical_agent.py
+│   ├── Dockerfile
+│   └── requirements.txt
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   └── Navbar.jsx       # Navigation bar with live ticker tape & theme toggle
+│   │   │   ├── FundamentalAnalysisView.jsx
+│   │   │   ├── FundamentalChart.jsx
+│   │   │   ├── Navbar.jsx
+│   │   │   ├── NewsSentimentView.jsx
+│   │   │   ├── ResearchReportView.jsx
+│   │   │   ├── RiskAnalysisView.jsx
+│   │   │   ├── StockAnalyticsHub.jsx
+│   │   │   ├── StockPriceChart.jsx
+│   │   │   ├── SupervisorView.jsx
+│   │   │   └── TechnicalAnalysisView.jsx
 │   │   ├── context/
-│   │   │   ├── AuthContext.jsx  # Authentication session state provider
-│   │   │   └── ThemeContext.jsx # Dark / Light mode state provider
+│   │   │   ├── AuthContext.jsx
+│   │   │   └── ThemeContext.jsx
 │   │   ├── pages/
-│   │   │   ├── Home.jsx         # Landing page with live market preview
-│   │   │   ├── Login.jsx        # Log In page with Google GIS One-Tap & validation
-│   │   │   ├── Register.jsx     # Create Account with strong password generator
-│   │   │   └── Dashboard.jsx    # Primary research workspace & multi-agent analytics
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Home.jsx
+│   │   │   ├── Login.jsx
+│   │   │   └── Register.jsx
 │   │   ├── services/
-│   │   │   └── api.js           # Axios API service client
-│   │   ├── App.jsx              # Application routing & layout
-│   │   └── main.jsx             # React entrypoint
-│   ├── .env.example             # Frontend environment template
-│   ├── index.html               # Google Identity Services SDK include
-│   ├── package.json             # Frontend NPM dependencies
-│   └── vite.config.js           # Vite build configuration
-├── .gitignore                   # Git exclusions (node_modules, .env, __pycache__)
-├── requirements.txt             # Root Python dependencies
-└── README.md                    # Project documentation
+│   │   │   └── api.js
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── Dockerfile
+│   ├── nginx.conf                   # SPA routing & /api/ reverse proxy
+│   ├── package.json
+│   └── vite.config.js
+├── .env.example                     # Environment variable template
+├── .gitignore
+├── docker-compose.yml               # PostgreSQL + FastAPI + Nginx React stack
+└── README.md
 ```
 
 ---
 
-## ⚙️ Step-by-Step Installation & Run Guide
+## ⚙️ Quick Start (Local Development or Docker)
 
-### 1. Prerequisites
-Ensure you have the following installed on your machine:
-- **Python 3.10+**: [python.org](https://www.python.org/)
-- **Node.js 18+ and npm**: [nodejs.org](https://nodejs.org/)
-- **PostgreSQL 15+**: [postgresql.org](https://www.postgresql.org/) (Running on port `5432`)
-- **Git**: [git-scm.com](https://git-scm.com/)
-
----
-
-### 2. Clone the Repository
+### Option A: Docker Compose (Recommended for Production)
 ```bash
-git clone <YOUR_REPOSITORY_URL>
-cd <REPOSITORY_FOLDER>
+cp .env.example .env
+docker compose up --build -d
 ```
+- **Frontend UI:** `http://localhost:5173`
+- **Backend API & Docs:** `http://localhost:8000/docs`
 
----
-
-### 3. Database Setup (PostgreSQL)
-Open your PostgreSQL terminal (`psql`) or pgAdmin and create the database:
-```sql
-CREATE DATABASE stock_research_db;
-```
-*(The FastAPI backend automatically initializes all 7 tables upon first startup).*
-
----
-
-### 4. Backend Setup & Run
-
-1. Navigate to the `backend` directory:
+### Option B: Local Development
+1. **PostgreSQL:** Create database `stock_research_db` on port `5432` (tables auto-initialize on startup).
+2. **Backend:**
    ```bash
    cd backend
-   ```
-
-2. (Optional but recommended) Create and activate a Python virtual environment:
-   ```bash
-   # On Windows:
-   python -m venv .venv
-   .venv\Scripts\activate
-
-   # On macOS / Linux:
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
-
-3. Install required Python packages:
-   ```bash
    pip install -r requirements.txt
-   ```
-
-4. Configure environment variables:
-   Copy the example environment file and customize your database password:
-   ```bash
-   cp .env.example .env
-   ```
-   Open `backend/.env` and verify your connection string:
-   ```env
-   DATABASE_URL=postgresql://postgres:<YOUR_PASSWORD>@localhost:5432/stock_research_db
-   SECRET_KEY=infosys_stock_research_super_secret_key_2026
-   ALGORITHM=HS256
-   ACCESS_TOKEN_EXPIRE_MINUTES=1440
-   GOOGLE_CLIENT_ID=your_google_client_id_here.apps.googleusercontent.com
-   GOOGLE_CLIENT_SECRET=your_google_client_secret_here
-   ```
-
-5. Start the FastAPI development server:
-   ```bash
    python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
    ```
-   *FastAPI server will be running at:* `http://127.0.0.1:8000`  
-   *Interactive Swagger Documentation:* `http://127.0.0.1:8000/docs`
-
----
-
-### 5. Frontend Setup & Run
-
-1. Open a new terminal and navigate to the `frontend` directory:
+3. **Frontend:**
    ```bash
    cd frontend
-   ```
-
-2. Install Node dependencies:
-   ```bash
    npm install
-   ```
-
-3. Configure frontend environment variables:
-   Copy the example environment file:
-   ```bash
-   cp .env.example .env
-   ```
-   Ensure `frontend/.env` contains your Google Client ID:
-   ```env
-   VITE_GOOGLE_CLIENT_ID=your_google_client_id_here.apps.googleusercontent.com
-   ```
-
-4. Start the Vite React development server:
-   ```bash
    npm run dev
    ```
-   *Frontend application will be accessible at:* `http://localhost:5173`
+4. **Run Automated Tests:**
+   ```bash
+   cd backend
+   pytest tests/ -v
+   ```
 
 ---
 
-## 🌐 API Endpoints Reference
+## 🌐 Core API Endpoints
 
-| Method | Endpoint | Description | Auth Required |
+| Method | Endpoint | Description | Auth |
 | :--- | :--- | :--- | :---: |
-| `POST` | `/api/auth/register` | Register a new user with strong password validation | No |
-| `POST` | `/api/auth/login` | Authenticate with email/password and obtain JWT token | No |
-| `POST` | `/api/auth/google` | Official Google OAuth authentication (`login` / `register`) | No |
-| `GET` | `/api/auth/me` | Fetch currently logged-in user profile | **Yes (JWT)** |
-| `GET` | `/api/preferences` | Retrieve user market & timeframe preferences | **Yes (JWT)** |
-| `PUT` | `/api/preferences` | Update user market & timeframe preferences | **Yes (JWT)** |
-| `GET` | `/api/watchlist` | Retrieve user saved stocks with live quote enrichment | **Yes (JWT)** |
-| `POST` | `/api/watchlist` | Add a stock ticker to user personal watchlist | **Yes (JWT)** |
-| `DELETE` | `/api/watchlist/{ticker}` | Delete a stock ticker from user personal watchlist | **Yes (JWT)** |
-| `GET` | `/api/market/quote/{ticker}` | Fetch real-time live price and valuation ratios from Yahoo Finance | No |
-| `GET` | `/api/market/analysis/{ticker}` | Fetch dynamic technical indicators, risk metrics, and live news | No |
-| `GET` | `/api/market/history/{ticker}` | Fetch historical OHLCV candlestick data for charting | No |
-| `GET` | `/api/market/tape` | Fetch live indices for top ticker tape | No |
-| `GET` | `/api/research/history` | Retrieve user research tasks audit log | **Yes (JWT)** |
-| `POST` | `/api/research/start` | Launch and record an equity research task | **Yes (JWT)** |
-
----
-
-## 🧪 Testing and Verification Checklist
-
-1. **User Sign Up:**
-   - Navigate to `http://localhost:5173/register`.
-   - Test typing a simple password (e.g. `123456`) — observe the real-time checklist and error prevention.
-   - Click **"Suggest Strong Password"** — notice the 12-character high-security auto-fill.
-   - Complete registration and verify redirection.
-2. **Google OAuth Flow:**
-   - Attempt to log in with an unregistered Google account on `/login` — notice the friendly `"Account Not Found"` banner and prompt to register.
-   - Use Google Sign-In on `/register` — experience 1-click registration directly into the dashboard.
-3. **Workspace Reactivity:**
-   - Change the timeframe from **"1 Month"** to **"1 Year"** — observe the dynamic High/Low range card and technical indicators change in real-time.
-   - Switch exchange from **"NSE"** to **"NASDAQ"** — observe instant currency and benchmark symbol adaptation.
-4. **Watchlist CRUD:**
-   - Search and add a ticker (e.g. `TCS`, `NVDA`).
-   - Remove a stock and refresh the page to verify PostgreSQL persistence.
+| `GET` | `/api/health` | Service health check | No |
+| `POST` | `/api/auth/register` | Register user with strong password policy | No |
+| `POST` | `/api/auth/login` | Authenticate & receive JWT token | No |
+| `GET` | `/api/stocks/search?q=...` | Dynamic live ticker/company search | No |
+| `GET` | `/api/agents/fundamental` | Run Fundamental Analysis Agent | No |
+| `GET` | `/api/agents/technical` | Run Technical Analysis Agent | No |
+| `GET` | `/api/agents/news` | Run News & Sentiment Agent | No |
+| `GET` | `/api/agents/risk` | Run Risk Analysis Agent | No |
+| `GET` | `/api/agents/analyze-all` | Run LangGraph Supervisor pipeline | No |
+| `GET` | `/api/agents/report` | Generate consolidated 8-section report | No |
+| `GET` | `/api/agents/report/export/pdf` | Download styled A4 PDF report | No |
+| `GET` | `/api/agents/report/export/markdown` | Download Markdown (`.md`) report | No |
+| `GET` | `/api/agents/evaluation-metrics` | Live PostgreSQL evaluation metrics | No |
+| `GET` | `/api/research/reports` | List user saved reports from PostgreSQL | **JWT** |
+| `GET/POST/DELETE` | `/api/watchlist` | Manage user saved watchlist | **JWT** |
 
 ---
 
@@ -288,4 +212,3 @@ CREATE DATABASE stock_research_db;
 - **Student:** M. Vaishnavi
 - **Mentorship & Program:** Infosys Springboard Virtual Internship
 - **Project Domain:** AI-Powered Multi-Agent Stock Research and Analysis
-
