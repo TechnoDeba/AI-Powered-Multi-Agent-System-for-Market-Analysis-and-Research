@@ -1,4 +1,4 @@
-
+from threading import Lock
 import torch
 from transformers import (
     AutoTokenizer,
@@ -179,10 +179,29 @@ class FinBERTService:
 
 
 # --------------------------------------------------
-# 6. CREATE REUSABLE MODEL INSTANCE
+# 6. LAZY MODEL INITIALIZATION
 # --------------------------------------------------
 
-finbert_service = FinBERTService()
+finbert_service = None
+
+finbert_lock = Lock()
+
+
+def get_finbert_service():
+
+    global finbert_service
+
+    if finbert_service is None:
+
+        with finbert_lock:
+
+            if finbert_service is None:
+
+                print("Initializing FinBERT for the first time...")
+
+                finbert_service = FinBERTService()
+
+    return finbert_service
 
 
 # --------------------------------------------------
@@ -191,7 +210,7 @@ finbert_service = FinBERTService()
 
 def analyze_financial_sentiment(text: str) -> dict:
 
-    return finbert_service.analyze_sentiment(text)
+    return get_finbert_service().analyze_sentiment(text)
 
 
 def analyze_financial_sentiment_batch(
@@ -199,7 +218,7 @@ def analyze_financial_sentiment_batch(
     batch_size: int = BATCH_SIZE
 ) -> list[dict]:
 
-    return finbert_service.analyze_batch(
+    return get_finbert_service().analyze_batch(
         texts,
         batch_size
     )
