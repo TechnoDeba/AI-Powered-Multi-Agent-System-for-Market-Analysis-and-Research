@@ -228,17 +228,12 @@ def prepare_research(
 
 def route_after_preparation(
     state: AgentExecutionState,
-) -> str | list[str]:
+) -> str:
 
     if state.get("error_message"):
         return "finalize"
 
-    return [
-        "technical",
-        "fundamental",
-        "news",
-    ]
-
+    return "technical"
 
 # =====================================================
 # 3. EXECUTE AGENT WITH DATABASE PERSISTENCE
@@ -503,8 +498,11 @@ def prediction_node(
         stock_data = state.get("stock_data") or {}
 
         if state.get("analysis_period") == "5y":
+
             prediction_stock_data = stock_data
+
         else:
+
             prediction_stock_data = collect_stock_data(
                 ticker=ticker,
                 market=market,
@@ -515,6 +513,7 @@ def prediction_node(
             not isinstance(prediction_stock_data, dict)
             or not prediction_stock_data
         ):
+
             raise ValueError(
                 "Five-year historical stock data is unavailable."
             )
@@ -524,6 +523,7 @@ def prediction_node(
         )
 
         if not prediction_history:
+
             raise ValueError(
                 "Five-year historical records are unavailable."
             )
@@ -533,6 +533,7 @@ def prediction_node(
         )
 
         if not isinstance(prediction_report, dict):
+
             raise ValueError(
                 "Prediction Service returned an invalid result."
             )
@@ -540,6 +541,7 @@ def prediction_node(
         prediction_report = dict(prediction_report)
 
         if prediction_report.get("analysis_available") is False:
+
             raise ValueError(
                 prediction_report.get("message")
                 or "Prediction analysis is unavailable."
@@ -556,39 +558,52 @@ def prediction_node(
         missing_fields = [
             field
             for field in required_fields
-            if field not in prediction_report
-            or prediction_report[field] is None
+            if (
+                field not in prediction_report
+                or prediction_report[field] is None
+            )
         ]
 
         if missing_fields:
+
             raise ValueError(
                 "Prediction report is missing required fields: "
                 + ", ".join(missing_fields)
             )
 
-        if not isinstance(
-            prediction_report["predicted_price"],
-            (int, float)
-        ) or not isinstance(
-            prediction_report["predicted_return_percentage"],
-            (int, float)
+        if (
+            not isinstance(
+                prediction_report["predicted_price"],
+                (int, float),
+            )
+            or not isinstance(
+                prediction_report["predicted_return_percentage"],
+                (int, float),
+            )
         ):
+
             raise ValueError(
                 "Prediction report contains invalid numeric values."
             )
 
         if not isinstance(
             prediction_report["backtesting"],
-            dict
+            dict,
         ):
+
             raise ValueError(
                 "Prediction report contains invalid backtesting data."
             )
 
         prediction_report["analysis_available"] = True
 
+        # Do not retain the complete five-year dataset
+        # in the shared LangGraph state.
+
+        del prediction_stock_data
+        del prediction_history
+
         return {
-            "prediction_stock_data": prediction_stock_data,
             "prediction_result": prediction_report,
         }
 
@@ -604,7 +619,6 @@ def prediction_node(
                 "details": str(error),
             }
         }
-
 
 # =====================================================
 # 9. PREPARE RISK ANALYSIS
@@ -1202,6 +1216,10 @@ def build_supervisor_graph():
     # GRAPH CONNECTIONS — UNCHANGED
     # -------------------------------------------------
 
+        # -------------------------------------------------
+    # SEQUENTIAL WORKFLOW CONNECTIONS
+    # -------------------------------------------------
+
     workflow.add_edge(
         START,
         "prepare_research",
@@ -1212,24 +1230,34 @@ def build_supervisor_graph():
         route_after_preparation,
         {
             "technical": "technical",
-            "fundamental": "fundamental",
-            "news": "news",
             "finalize": "finalize",
         },
     )
 
+    # Execute specialist agents one at a time.
     workflow.add_edge(
-        ["technical", "fundamental", "news"],
+        "technical",
+        "fundamental",
+    )
+
+    workflow.add_edge(
+        "fundamental",
+        "news",
+    )
+
+    # Supporting analysis runs after specialist agents.
+    workflow.add_edge(
+        "news",
         "peer_comparison",
     )
 
     workflow.add_edge(
-        ["technical", "fundamental", "news"],
+        "peer_comparison",
         "prediction",
     )
 
     workflow.add_edge(
-        ["peer_comparison", "prediction"],
+        "prediction",
         "prepare_risk",
     )
 
@@ -1244,8 +1272,6 @@ def build_supervisor_graph():
     )
 
     return workflow.compile()
-
-
 # =====================================================
 # 15. PUBLIC SUPERVISOR EXECUTION
 # =====================================================

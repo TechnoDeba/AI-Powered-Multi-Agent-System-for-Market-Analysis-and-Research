@@ -53,6 +53,9 @@ router = APIRouter(
 
 # Shared lock namespace for both execution modes.
 EXECUTION_LOCK_NAMESPACE = 71001
+# Global lock for limiting concurrent supervisor workflows.
+GLOBAL_SUPERVISOR_LOCK_NAMESPACE = 71002
+GLOBAL_SUPERVISOR_LOCK_ID = 1
 
 
 AGENT_FUNCTIONS = {
@@ -150,7 +153,30 @@ def execute_independent_agent(
 
     lock_db = SessionLocal()
 
+
     try:
+
+        global_lock_acquired = lock_db.execute(
+            text(
+                "SELECT pg_try_advisory_xact_lock("
+                ":lock_namespace, :lock_id)"
+            ),
+            {
+                "lock_namespace": GLOBAL_SUPERVISOR_LOCK_NAMESPACE,
+                "lock_id": GLOBAL_SUPERVISOR_LOCK_ID,
+            },
+        ).scalar()
+
+        if not global_lock_acquired:
+            lock_db.rollback()
+
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Another research workflow is running. "
+                    "Please try again later."
+                ),
+            )
 
         lock_acquired = lock_db.execute(
             text(
@@ -356,7 +382,32 @@ def execute_supervisor(
     # -------------------------------------------------
 
     try:
+        # -------------------------------------------------
+        # ACQUIRE GLOBAL SUPERVISOR LOCK
+        # -------------------------------------------------
 
+        global_lock_acquired = db.execute(
+            text(
+                "SELECT pg_try_advisory_xact_lock("
+                ":lock_namespace, :lock_id)"
+            ),
+            {
+                "lock_namespace": GLOBAL_SUPERVISOR_LOCK_NAMESPACE,
+                "lock_id": GLOBAL_SUPERVISOR_LOCK_ID,
+            },
+        ).scalar()
+
+        if not global_lock_acquired:
+
+            db.rollback()
+
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Another Supervisor workflow is currently "
+                    "running. Please try again later."
+                ),
+            )
         lock_acquired = db.execute(
             text(
                 "SELECT pg_try_advisory_xact_lock("
