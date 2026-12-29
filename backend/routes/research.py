@@ -37,6 +37,7 @@ from services.financial_analysis_service import (
     generate_research_report
 )
 
+
 from services.fundamental_analysis_service import (
     generate_fundamental_report
 )
@@ -558,6 +559,8 @@ def mark_task_processing(research_id: int):
 
         combined_report = {
 
+            "stock_data": stock_data,
+
             "technical_analysis": technical_report,
 
             "technical_analysis_data": technical_analysis,
@@ -828,6 +831,8 @@ def mark_task_processing(research_id: int):
                 "details": str(volatility_error)
 
             }
+
+
 
         # -------------------------------------------------
         # STEP 13: CONVERT COMPLETE REPORT INTO JSON

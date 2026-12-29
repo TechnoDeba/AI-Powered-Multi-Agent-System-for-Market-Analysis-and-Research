@@ -17,10 +17,12 @@ IMPORTANT:
 - Current market summary values are rounded for display.
 - Historical data is returned using lowercase dictionary keys.
 - Compatible with the ML Risk Prediction Service.
+- Source and UTC retrieval timestamp are included for provenance.
 """
 
 import logging
 import math
+from datetime import datetime, timezone
 
 import pandas as pd
 import yfinance as yf
@@ -54,13 +56,11 @@ SUPPORTED_US_MARKETS = {
 # --------------------------------------------------
 
 def normalize_ticker(ticker: str, market: str) -> str:
-
     """
     Normalizes ticker symbols according to the exchange.
     """
 
     ticker = ticker.strip().upper()
-
     market = market.strip().upper()
 
     if market in ["NSI", "NSE"]:
@@ -93,7 +93,6 @@ def normalize_ticker(ticker: str, market: str) -> str:
 # --------------------------------------------------
 
 def validate_market_history(history, ticker: str):
-
     """
     Validates Yahoo Finance historical OHLCV data.
     """
@@ -196,7 +195,6 @@ def collect_stock_data(
     market: str,
     period: str
 ):
-
     """
     Collects historical stock market data for research.
 
@@ -212,7 +210,8 @@ def collect_stock_data(
 
     Returns:
         Dictionary containing company information,
-        current market information and historical OHLCV data.
+        current market information, historical OHLCV data,
+        data source and UTC retrieval timestamp.
     """
 
     # --------------------------------------------------
@@ -238,9 +237,7 @@ def collect_stock_data(
         )
 
     ticker = ticker.strip().upper()
-
     market = market.strip().upper()
-
     period = period.strip().lower()
 
     # --------------------------------------------------
@@ -398,11 +395,30 @@ def collect_stock_data(
         })
 
     # --------------------------------------------------
-    # STEP 9: PREPARE FINAL RESPONSE
+    # STEP 9: RECORD DATA COLLECTION METADATA
+    # --------------------------------------------------
+
+    # Timestamp is generated after historical market data
+    # and company information retrieval have completed.
+
+    retrieval_timestamp_utc = datetime.now(
+        timezone.utc
+    ).isoformat()
+
+    data_source = "Yahoo Finance (yfinance)"
+
+    # --------------------------------------------------
+    # STEP 10: PREPARE FINAL RESPONSE
     # --------------------------------------------------
 
     return {
 
+        # Data provenance.
+        "data_source": data_source,
+
+        "retrieval_timestamp_utc": retrieval_timestamp_utc,
+
+        # Company information.
         "ticker": ticker,
 
         "company_name": stock_info.get(
@@ -414,6 +430,7 @@ def collect_stock_data(
             "currency"
         ),
 
+        # Current market information.
         "current_price": round(
             latest_price,
             2
@@ -437,10 +454,10 @@ def collect_stock_data(
             else None
         ),
 
+        # Historical market data.
         "historical_data": historical_data
 
     }
-
 
 
 # --------------------------------------------------
@@ -480,7 +497,9 @@ def collect_benchmark_data(market: str, period: str) -> dict:
     period = period.strip().lower()
 
     if period not in ALLOWED_PERIODS:
-        raise ValueError(f"Unsupported benchmark period: {period}.")
+        raise ValueError(
+            f"Unsupported benchmark period: {period}."
+        )
 
     benchmark_ticker = MARKET_BENCHMARKS.get(market)
 

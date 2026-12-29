@@ -403,6 +403,15 @@ def analyze_stock_data(stock_data: dict):
     return {
         # Existing fields - preserve compatibility.
         "ticker": stock_data["ticker"],
+                # Data provenance.
+        "data_source": stock_data.get(
+            "data_source",
+            "Unavailable"
+        ),
+
+        "retrieval_timestamp_utc": stock_data.get(
+            "retrieval_timestamp_utc"
+        ),
         "company_name": stock_data["company_name"],
         "currency": stock_data["currency"],
         "current_price": stock_data["current_price"],
@@ -509,15 +518,23 @@ Analytical Signal: {analysis["signal"]}
             f"\n{condition['description']}\n"
         )
 
+
     report += f"""
 
 7. DATA SUMMARY
 ---------------
 Historical Records Analyzed: {analysis["total_records"]}
 
+8. DATA SOURCE AND RETRIEVAL TIMESTAMP
+--------------------------------------
+Data Source: {analysis.get("data_source") or "Unavailable"}
+
+Retrieval Timestamp (UTC): {
+    analysis.get("retrieval_timestamp_utc") or "Unavailable"
+}
+
 Note: This report describes historical market conditions
 using statistical and technical indicators. It is not a
 guaranteed prediction or personalized investment recommendation.
 """
-
-    return report.strip()
+    return report

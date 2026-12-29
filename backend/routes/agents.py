@@ -30,6 +30,9 @@ from agents.execution_service import (
 )
 
 from agents.supervisor import run_supervisor
+from services.research_report_service import (
+    generate_research_report as generate_central_research_report,
+)
 
 from agents.schemas import (
     AgentExecutionRequest,
@@ -567,6 +570,35 @@ def execute_supervisor(
                 "a valid final report."
             ),
         )
+
+    # -------------------------------------------------
+    # GENERATE CENTRAL RESEARCH REPORT
+    # -------------------------------------------------
+
+    try:
+
+        final_report["generated_research_report"] = (
+            generate_central_research_report(
+                final_report
+            )
+        )
+
+        print(
+            f"Central Research Report generated "
+            f"for research ID {research_id}."
+        )
+
+    except Exception as error:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(
+                "Unable to generate the central "
+                "research report."
+            ),
+        ) from error
 
     # -------------------------------------------------
     # SAVE COMPLETE SUPERVISOR REPORT

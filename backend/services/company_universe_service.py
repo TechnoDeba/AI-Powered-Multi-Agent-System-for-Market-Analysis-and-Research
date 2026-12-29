@@ -19,6 +19,10 @@ NASDAQ_URL = (
     "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"
 )
 
+NYSE_URL = (
+    "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt"
+)
+
 CACHE_DURATION = 24 * 60 * 60
 
 REQUEST_TIMEOUT = 30
@@ -32,6 +36,12 @@ EXPECTED_COLUMNS = [
     "company_name",
     "exchange",
 ]
+
+SUPPORTED_EXCHANGES = {
+    "NSE",
+    "NASDAQ",
+    "NYSE",
+}
 
 
 # =====================================================
@@ -122,9 +132,6 @@ def standardize_company_dataframe(
 def get_nse_companies() -> pd.DataFrame:
     """
     Retrieve NSE-listed equity companies.
-
-    Source:
-    NSE official equity listing CSV.
     """
 
     content = download_csv(NSE_URL)
@@ -133,7 +140,6 @@ def get_nse_companies() -> pd.DataFrame:
         io.StringIO(content)
     )
 
-    # Fix whitespace in NSE column headers.
     dataframe.columns = (
         dataframe.columns
         .astype(str)
@@ -157,7 +163,6 @@ def get_nse_companies() -> pd.DataFrame:
             f"{sorted(missing_columns)}"
         )
 
-    # Keep ordinary equity listings only.
     dataframe["SERIES"] = (
         dataframe["SERIES"]
         .astype("string")
@@ -183,8 +188,6 @@ def get_nse_companies() -> pd.DataFrame:
         .str.strip()
     )
 
-    dataframe["exchange"] = "NSE"
-
     result = standardize_company_dataframe(
         dataframe,
         "NSE",
@@ -206,10 +209,7 @@ def get_nasdaq_companies() -> pd.DataFrame:
     """
     Retrieve NASDAQ-listed companies.
 
-    Excludes:
-    - Test securities
-    - ETFs
-    - Symbols containing special characters
+    Excludes test securities, ETFs and special symbols.
     """
 
     content = download_csv(NASDAQ_URL)
@@ -220,7 +220,6 @@ def get_nasdaq_companies() -> pd.DataFrame:
         dtype=str,
     )
 
-    # Normalize source column headers.
     dataframe.columns = (
         dataframe.columns
         .astype(str)
@@ -244,7 +243,6 @@ def get_nasdaq_companies() -> pd.DataFrame:
             f"{sorted(missing_columns)}"
         )
 
-    # Normalize source values.
     for column in required_columns:
         dataframe[column] = (
             dataframe[column]
@@ -252,13 +250,11 @@ def get_nasdaq_companies() -> pd.DataFrame:
             .str.strip()
         )
 
-    # Keep active, non-test, non-ETF securities.
     dataframe = dataframe[
         (dataframe["Test Issue"] == "N")
         & (dataframe["ETF"] == "N")
     ].copy()
 
-    # Exclude special symbol formats.
     dataframe = dataframe[
         ~dataframe["Symbol"].str.contains(
             r"\$|\^",
@@ -280,8 +276,6 @@ def get_nasdaq_companies() -> pd.DataFrame:
         .str.strip()
     )
 
-    dataframe["exchange"] = "NASDAQ"
-
     result = standardize_company_dataframe(
         dataframe,
         "NASDAQ",
@@ -290,6 +284,103 @@ def get_nasdaq_companies() -> pd.DataFrame:
     if result.empty:
         raise ValueError(
             "NASDAQ listing returned no valid companies."
+        )
+
+    return result
+
+
+# =====================================================
+# NYSE COMPANY UNIVERSE
+# =====================================================
+
+def get_nyse_companies() -> pd.DataFrame:
+    """
+    Retrieve NYSE-listed securities.
+
+    Source:
+    Nasdaq Trader other-listed securities directory.
+
+    Exchange code N identifies NYSE.
+
+    Excludes:
+    - Test issues
+    - ETFs
+    """
+
+    content = download_csv(NYSE_URL)
+
+    dataframe = pd.read_csv(
+        io.StringIO(content),
+        sep="|",
+        dtype=str,
+    )
+
+    dataframe.columns = (
+        dataframe.columns
+        .astype(str)
+        .str.strip()
+    )
+
+    required_columns = {
+        "ACT Symbol",
+        "Security Name",
+        "Exchange",
+        "Test Issue",
+        "ETF",
+    }
+
+    missing_columns = (
+        required_columns - set(dataframe.columns)
+    )
+
+    if missing_columns:
+        raise ValueError(
+            "NYSE listing is missing required columns: "
+            f"{sorted(missing_columns)}"
+        )
+
+    for column in required_columns:
+        dataframe[column] = (
+            dataframe[column]
+            .astype("string")
+            .str.strip()
+        )
+
+    dataframe = dataframe[
+        (dataframe["Exchange"] == "N")
+        & (dataframe["Test Issue"] == "N")
+        & (dataframe["ETF"] == "N")
+    ].copy()
+
+    dataframe = dataframe[
+        ~dataframe["ACT Symbol"].str.contains(
+            r"\$|\^",
+            regex=True,
+            na=False,
+        )
+    ]
+
+    dataframe["symbol"] = (
+        dataframe["ACT Symbol"]
+        .astype("string")
+        .str.strip()
+        .str.upper()
+    )
+
+    dataframe["company_name"] = (
+        dataframe["Security Name"]
+        .astype("string")
+        .str.strip()
+    )
+
+    result = standardize_company_dataframe(
+        dataframe,
+        "NYSE",
+    )
+
+    if result.empty:
+        raise ValueError(
+            "NYSE listing returned no valid companies."
         )
 
     return result
@@ -309,22 +400,21 @@ def get_company_universe(
     Results are cached in memory for 24 hours.
     """
 
-    if not isinstance(exchange, str) or not exchange.strip():
+    if (
+        not isinstance(exchange, str)
+        or not exchange.strip()
+    ):
         raise ValueError(
             "Exchange must be a non-empty string."
         )
 
     exchange = exchange.strip().upper()
 
-    supported_exchanges = {
-        "NSE",
-        "NASDAQ",
-    }
-
-    if exchange not in supported_exchanges:
+    if exchange not in SUPPORTED_EXCHANGES:
         raise ValueError(
             f"Unsupported exchange: {exchange}. "
-            f"Supported exchanges: {sorted(supported_exchanges)}"
+            f"Supported exchanges: "
+            f"{sorted(SUPPORTED_EXCHANGES)}"
         )
 
     current_time = time.time()
@@ -344,10 +434,22 @@ def get_company_universe(
             return _CACHE[exchange].copy()
 
         if exchange == "NSE":
+
             dataframe = get_nse_companies()
 
-        else:
+        elif exchange == "NASDAQ":
+
             dataframe = get_nasdaq_companies()
+
+        elif exchange == "NYSE":
+
+            dataframe = get_nyse_companies()
+
+        else:
+
+            raise ValueError(
+                f"Unsupported exchange: {exchange}"
+            )
 
         if dataframe.empty:
             raise ValueError(

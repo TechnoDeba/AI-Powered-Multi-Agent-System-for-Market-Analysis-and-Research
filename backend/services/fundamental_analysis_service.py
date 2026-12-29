@@ -2,6 +2,7 @@
 import yfinance as yf
 import pandas as pd
 import numpy as np
+from datetime import datetime, timezone
 
 
 # --------------------------------------------------
@@ -96,6 +97,7 @@ def get_statement_dates(statement):
     return sorted(statement.columns)
 
 
+
 # --------------------------------------------------
 # 1. RETRIEVE FINANCIAL DATA
 # --------------------------------------------------
@@ -126,6 +128,12 @@ def get_financial_data(ticker: str):
             f"Invalid ticker or no financial data available for {ticker}"
         )
 
+    # Record retrieval time after successful data collection.
+
+    retrieval_timestamp_utc = datetime.now(
+        timezone.utc
+    ).isoformat()
+
     return {
         "ticker": ticker,
         "company_name": info.get("longName", ticker),
@@ -136,11 +144,18 @@ def get_financial_data(ticker: str):
         "trailing_pe": safe_float(info.get("trailingPE")),
         "price_to_book": safe_float(info.get("priceToBook")),
         "return_on_equity": safe_float(info.get("returnOnEquity")),
+
+        # Source and retrieval metadata.
+
+        "data_source": "Yahoo Finance (yfinance)",
+        "retrieval_timestamp_utc": retrieval_timestamp_utc,
+
+        # Original financial statements.
+
         "income_stmt": income_stmt,
         "balance_sheet": balance_sheet,
         "cashflow": cashflow
     }
-
 
 # --------------------------------------------------
 # 2. REVENUE ANALYSIS
@@ -1044,6 +1059,12 @@ def generate_fundamental_report(ticker: str):
             "currency": data["currency"],
             "market_cap": data["market_cap"]
         },
+
+        "data_source": data.get("data_source"),
+
+"retrieval_timestamp_utc": data.get(
+    "retrieval_timestamp_utc"
+),
 
         "revenue_analysis": revenue_analysis,
 

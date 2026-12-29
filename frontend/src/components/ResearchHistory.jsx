@@ -749,6 +749,21 @@ function ResearchHistory() {
   const fundamentalInterpretation = fundamentalAnalysis?.interpretation || {};
 
   const peerComparison = selectedReportData?.peer_comparison || null;
+  const peerList = Array.isArray(peerComparison?.peers)
+    ? peerComparison.peers
+    : [];
+
+  const directPeerCount = peerList.filter(
+    (peer) => peer.peer_tier === "direct",
+  ).length;
+
+  const extendedPeerCount = peerList.filter(
+    (peer) => peer.peer_tier === "extended",
+  ).length;
+
+  const internationalPeerCount = peerList.filter(
+    (peer) => peer.peer_tier === "international",
+  ).length;
   const newsSentimentAnalysis =
     selectedReportData?.news_sentiment_analysis || null;
   // Risk Analysis Agent data
@@ -4105,6 +4120,29 @@ function ResearchHistory() {
                           0}
                       </strong>
                     </div>
+                    <div className="peer-discovery-card">
+                      <span>Peer Distribution</span>
+                      <strong>{peerList.length}</strong>
+                      <small>
+                        {directPeerCount} Direct · {extendedPeerCount} Extended
+                        · {internationalPeerCount} International
+                      </small>
+                    </div>
+                    <div className="peer-discovery-card">
+                      <span>International Profiles Checked</span>
+                      <strong>
+                        {peerComparison.peer_discovery_details
+                          ?.international_profiles_checked ?? 0}
+                      </strong>
+                    </div>
+
+                    <div className="peer-discovery-card">
+                      <span>International Searches</span>
+                      <strong>
+                        {peerComparison.peer_discovery_details
+                          ?.international_searches_performed ?? 0}
+                      </strong>
+                    </div>
                   </div>
 
                   {/* Peer similarity ranking */}
@@ -4132,7 +4170,26 @@ function ResearchHistory() {
                                 peer.ticker ||
                                 "Unknown Company"}
                             </h5>
+                            <div className="peer-score-secondary">
+                              <span>Peer Classification</span>
+                              <strong>
+                                {peer.peer_tier === "international"
+                                  ? "International"
+                                  : peer.peer_tier === "extended"
+                                    ? "Extended"
+                                    : "Direct"}
+                              </strong>
+                            </div>
 
+                            <div className="peer-score-secondary">
+                              <span>Exchange</span>
+                              <strong>{peer.exchange || "N/A"}</strong>
+                            </div>
+
+                            <div className="peer-score-secondary">
+                              <span>Currency</span>
+                              <strong>{peer.currency || "N/A"}</strong>
+                            </div>
                             <div className="peer-score-block">
                               <div className="peer-score-label">
                                 <span>Financial Similarity</span>
@@ -5553,8 +5610,6 @@ function ResearchHistory() {
                                       ONE-YEAR PROFIT AND LOSS ANALYSIS
                                   ========================================= */}
 
-
-
                                   {/* =========================================
               FINANCIAL RISKS VISUALIZATION
           ========================================= */}
@@ -6820,87 +6875,77 @@ function ResearchHistory() {
                       </p>
                     )}
                   </div>
-{drawdownProfitLossAnalysis?.status ===
-                                    "success" && (
-                                    <div className="one-year-drawdown-section">
-                                      <div className="risk-visual-header">
-                                        <div>
-                                          <span className="risk-visual-eyebrow">
-                                            ONE-YEAR PERFORMANCE AND RISK
-                                          </span>
-                                          <h5>
-                                            Cumulative Profit vs Maximum
-                                            Drawdown
-                                          </h5>
-                                        </div>
+                  {drawdownProfitLossAnalysis?.status === "success" && (
+                    <div className="one-year-drawdown-section">
+                      <div className="risk-visual-header">
+                        <div>
+                          <span className="risk-visual-eyebrow">
+                            ONE-YEAR PERFORMANCE AND RISK
+                          </span>
+                          <h5>Cumulative Profit vs Maximum Drawdown</h5>
+                        </div>
 
-                                        <span className="risk-visual-unit">
-                                          {
-                                            drawdownMetrics.number_of_observations
-                                          }{" "}
-                                          Observations
-                                        </span>
-                                      </div>
+                        <span className="risk-visual-unit">
+                          {drawdownMetrics.number_of_observations} Observations
+                        </span>
+                      </div>
 
-                                      <div className="one-year-drawdown-metrics">
-                                        <div className="one-year-metric-card">
-                                          <span>Maximum Drawdown</span>
-                                          <strong className="dd-negative">
-                                            {Number(
-                                              drawdownMetrics.maximum_drawdown,
-                                            ).toFixed(2)}
-                                            %
-                                          </strong>
-                                        </div>
+                      <div className="one-year-drawdown-metrics">
+                        <div className="one-year-metric-card">
+                          <span>Maximum Drawdown</span>
+                          <strong className="dd-negative">
+                            {Number(drawdownMetrics.maximum_drawdown).toFixed(
+                              2,
+                            )}
+                            %
+                          </strong>
+                        </div>
 
-                                        <div className="one-year-metric-card">
-                                          <span>Maximum Profit Run-Up</span>
-                                          <strong className="dd-positive">
-                                            +
-                                            {Number(
-                                              drawdownMetrics.maximum_profit_runup,
-                                            ).toFixed(2)}
-                                            %
-                                          </strong>
-                                        </div>
+                        <div className="one-year-metric-card">
+                          <span>Maximum Profit Run-Up</span>
+                          <strong className="dd-positive">
+                            +
+                            {Number(
+                              drawdownMetrics.maximum_profit_runup,
+                            ).toFixed(2)}
+                            %
+                          </strong>
+                        </div>
 
-                                        <div className="one-year-metric-card">
-                                          <span>Maximum Single-Day Gain</span>
-                                          <strong className="dd-positive">
-                                            +
-                                            {Number(
-                                              drawdownMetrics.maximum_single_day_gain,
-                                            ).toFixed(2)}
-                                            %
-                                          </strong>
-                                        </div>
+                        <div className="one-year-metric-card">
+                          <span>Maximum Single-Day Gain</span>
+                          <strong className="dd-positive">
+                            +
+                            {Number(
+                              drawdownMetrics.maximum_single_day_gain,
+                            ).toFixed(2)}
+                            %
+                          </strong>
+                        </div>
 
-                                        <div className="one-year-metric-card">
-                                          <span>Maximum Single-Day Loss</span>
-                                          <strong className="dd-negative">
-                                            {Number(
-                                              drawdownMetrics.maximum_single_day_loss,
-                                            ).toFixed(2)}
-                                            %
-                                          </strong>
-                                        </div>
-                                      </div>
+                        <div className="one-year-metric-card">
+                          <span>Maximum Single-Day Loss</span>
+                          <strong className="dd-negative">
+                            {Number(
+                              drawdownMetrics.maximum_single_day_loss,
+                            ).toFixed(2)}
+                            %
+                          </strong>
+                        </div>
+                      </div>
 
-                                      <div className="one-year-drawdown-chart">
-                                        <DrawdownProfitLossChart
-                                          data={drawdownChartData}
-                                        />
-                                      </div>
+                      <div className="one-year-drawdown-chart">
+                        <DrawdownProfitLossChart data={drawdownChartData} />
+                      </div>
 
-                                      <p className="one-year-drawdown-note">
-                                        Cumulative profit is measured relative
-                                        to the first closing price in the
-                                        selected period. Drawdown is measured
-                                        from the running historical peak.
-                                        Dividends, fees and taxes are excluded.
-                                      </p>
-                                    </div>
-                                  )}
+                      <p className="one-year-drawdown-note">
+                        Cumulative profit is measured relative to the first
+                        closing price in the selected period. Drawdown is
+                        measured from the running historical peak. Dividends,
+                        fees and taxes are excluded.
+                      </p>
+                    </div>
+                  )}
                   {/* =========================================================
     ALTERNATIVE SCENARIOS — STANDALONE REPORT SECTION
 ========================================================= */}

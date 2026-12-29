@@ -480,6 +480,12 @@ def collect_financial_news(
                 "but no usable articles were obtained."
             )
 
+    # Record actual news collection completion time in UTC.
+
+    collection_timestamp_utc = datetime.now(
+        timezone.utc
+    ).isoformat()
+
     # Return collection metadata.
 
     return {
@@ -488,6 +494,10 @@ def collect_financial_news(
         "total_news": len(final_records),
         "collection_status": collection_status,
         "collection_message": collection_message,
+
+        # Mandatory report metadata.
+
+        "collection_timestamp_utc": collection_timestamp_utc,
 
         "feed_status": {
             "news": {

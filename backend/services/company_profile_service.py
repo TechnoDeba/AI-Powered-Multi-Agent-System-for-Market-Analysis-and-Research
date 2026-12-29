@@ -29,6 +29,88 @@ CACHE_LOCK = threading.Lock()
 
 
 # =====================================================
+# EXCHANGE NORMALIZATION
+# =====================================================
+
+YAHOO_EXCHANGE_MAP = {
+    # NASDAQ
+    "NMS": "NASDAQ",
+    "NGM": "NASDAQ",
+    "NCM": "NASDAQ",
+    "NASDAQ": "NASDAQ",
+
+    # NYSE
+    "NYQ": "NYSE",
+    "NYSE": "NYSE",
+
+    # India
+    "NSI": "NSE",
+    "NSE": "NSE",
+    "BSE": "BSE",
+
+        # International exchanges
+    "MEX": "MEXICO",
+    "LSE": "LONDON",
+    "JPX": "TOKYO",
+    "HKG": "HONG_KONG",
+    "ASX": "AUSTRALIA",
+    "TOR": "TORONTO",
+    "VAN": "TSX_VENTURE",
+    "GER": "GERMANY",
+    "FRA": "FRANKFURT",
+    "PAR": "PARIS",
+    "AMS": "AMSTERDAM",
+    "MIL": "MILAN",
+    "SWX": "SWITZERLAND",
+    "STO": "STOCKHOLM",
+    "HEL": "HELSINKI",
+    "CPH": "COPENHAGEN",
+    "OSL": "OSLO",
+    "SES": "SINGAPORE",
+}
+
+
+def normalize_exchange_name(
+    exchange: Any,
+) -> str | None:
+    """
+    Standardize Yahoo Finance exchange codes.
+
+    Unknown exchange codes are preserved rather than
+    incorrectly assigning them to another exchange.
+    """
+
+    if not isinstance(exchange, str):
+        return None
+
+    exchange = exchange.strip().upper()
+
+    if not exchange:
+        return None
+
+    return YAHOO_EXCHANGE_MAP.get(
+        exchange,
+        exchange,
+    )
+
+
+def normalize_cached_profile(
+    profile: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Normalize exchange information in cached profiles.
+    """
+
+    normalized_profile = profile.copy()
+
+    normalized_profile["exchange"] = normalize_exchange_name(
+        normalized_profile.get("exchange")
+    )
+
+    return normalized_profile
+
+
+# =====================================================
 # CACHE MANAGEMENT
 # =====================================================
 
@@ -166,10 +248,11 @@ def get_company_profile(
     Behaviour:
 
     1. Reuse a valid cached profile.
-    2. Fetch from Yahoo Finance when necessary.
-    3. Reject invalid or incomplete profiles.
-    4. Preserve existing cached data if refresh fails.
-    5. Cache valid profiles for seven days.
+    2. Normalize cached exchange information.
+    3. Fetch from Yahoo Finance when necessary.
+    4. Reject invalid or incomplete profiles.
+    5. Preserve existing cached data if refresh fails.
+    6. Cache valid profiles for seven days.
     """
 
     # -------------------------------------------------
@@ -200,7 +283,30 @@ def get_company_profile(
             )
         ):
 
-            return cached_entry["profile"].copy()
+            cached_profile = normalize_cached_profile(
+                cached_entry["profile"]
+            )
+
+            # Migrate old exchange codes in memory and disk.
+            if (
+                cached_profile
+                != cached_entry["profile"]
+            ):
+
+                cached_entry["profile"] = cached_profile
+
+                try:
+
+                    save_profile_cache(_PROFILE_CACHE)
+
+                except Exception as error:
+
+                    print(
+                        f"Company profile cache migration "
+                        f"failed for {ticker}: {error}"
+                    )
+
+            return cached_profile.copy()
 
     # -------------------------------------------------
     # Fetch profile from Yahoo Finance
@@ -218,16 +324,27 @@ def get_company_profile(
 
         profile = {
             "ticker": ticker,
+
             "company_name": (
                 info.get("longName")
                 or info.get("shortName")
                 or ticker
             ),
-            "exchange": info.get("exchange"),
+
+            "exchange": normalize_exchange_name(
+                info.get("exchange")
+            ),
+
             "quote_type": info.get("quoteType"),
+
             "sector": info.get("sector"),
+
             "industry": info.get("industry"),
+
+            "business_summary": info.get("longBusinessSummary"),
+
             "currency": info.get("currency"),
+
             "market_cap": info.get("marketCap"),
         }
 
@@ -263,10 +380,8 @@ def get_company_profile(
 
                 profile["market_cap"] = float(market_cap)
 
-                if (
-                    not profile["market_cap"]
-                    >= 0
-                ):
+                if profile["market_cap"] < 0:
+
                     profile["market_cap"] = None
 
             except (TypeError, ValueError, OverflowError):
@@ -340,6 +455,14 @@ def are_profiles_compatible(
     if not isinstance(candidate_profile, dict):
         return False
 
+    target_profile = normalize_cached_profile(
+        target_profile
+    )
+
+    candidate_profile = normalize_cached_profile(
+        candidate_profile
+    )
+
     required_fields = [
         "exchange",
         "sector",
@@ -389,6 +512,8 @@ def get_cached_company_profiles() -> list[dict[str, Any]]:
 
     Expired or malformed cache entries are excluded so
     peer discovery can retrieve updated information.
+
+    Exchange codes are normalized before returning profiles.
     """
 
     current_time = time.time()
@@ -407,8 +532,12 @@ def get_cached_company_profiles() -> list[dict[str, Any]]:
 
             profile = entry.get("profile")
 
+            normalized_profile = normalize_cached_profile(
+                profile
+            )
+
             profiles.append(
-                profile.copy()
+                normalized_profile
             )
 
         return profiles

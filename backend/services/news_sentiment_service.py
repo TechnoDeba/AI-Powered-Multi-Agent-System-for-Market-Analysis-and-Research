@@ -1135,6 +1135,7 @@ def analyze_company_news(
 
     )
 
+
     # --------------------------------------------------
     # STEP 5: ADD COLLECTION METADATA
     # --------------------------------------------------
@@ -1153,13 +1154,22 @@ def analyze_company_news(
         "completed" if articles else "no_articles_found"
     )
 
+    analysis["news_collection_message"] = news_data.get(
+        "collection_message"
+    )
+
+    # Actual news collection completion timestamp (UTC).
+
+    analysis["collection_timestamp_utc"] = news_data.get(
+        "collection_timestamp_utc"
+    )
+
     analysis["feed_status"] = news_data.get(
         "feed_status",
         {}
     )
 
     return analysis
-
 
 # ==================================================
 # 10. PUBLIC HELPER FUNCTION

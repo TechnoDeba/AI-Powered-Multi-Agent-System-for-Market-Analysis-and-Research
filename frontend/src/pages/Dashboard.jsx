@@ -23,6 +23,12 @@ const navigation = [
   { label: "AI Research Agents", href: "#ai-research-agents", icon: "✧" },
   { label: "Watchlist", href: "#watchlist", icon: "☆" },
   { label: "Research History", href: "#research-history", icon: "◷" },
+  {
+    label: "AI Research Reports",
+    href: "/research-reports",
+    icon: "▤",
+    isRoute: true,
+  },
   { label: "Preferences", href: "#preferences", icon: "⚙" },
 ];
 
@@ -156,6 +162,7 @@ function Dashboard() {
 
   useEffect(() => {
     const sections = navigation
+      .filter((item) => !item.isRoute && item.href.startsWith("#"))
       .map((item) => document.querySelector(item.href))
       .filter(Boolean);
 
@@ -245,6 +252,12 @@ function Dashboard() {
                 }
                 onClick={(event) => {
                   event.preventDefault();
+
+                  if (item.isRoute) {
+                    navigate(item.href);
+                    return;
+                  }
+
                   scrollToSection(item.href);
                 }}
               >

@@ -7,9 +7,13 @@ from services.fundamental_analysis_service import (
 )
 
 from services.peer_discovery_service import (
-    discover_peer_candidates
+    discover_peer_candidates,
+    discover_international_peers
 )
 
+from services.currency_conversion_service import (
+    normalize_market_cap_to_usd
+)
 
 # =====================================================
 # CONFIGURATION
@@ -18,19 +22,111 @@ from services.peer_discovery_service import (
 MAX_FINAL_PEERS = 5
 MINIMUM_VALID_PEERS = 3
 
+# A peer must have at least 0.1% of the target's
+# market capitalization.
+MINIMUM_MARKET_CAP_RATIO = 0.001
+
+# Minimum number of comparable financial metrics.
+MINIMUM_COMPARABLE_METRICS = 5
+
+
+# =====================================================
+# DISCOVERY STATISTICS
+# =====================================================
+
+def build_discovery_details(
+    discovery: dict,
+    candidates: list[dict],
+    ranked_candidates: list[dict]
+) -> dict:
+    """
+    Build consistent peer discovery statistics.
+
+    Counts are calculated from the actual candidate list
+    returned by peer discovery.
+    """
+
+    direct_count = sum(
+        1 for candidate in candidates
+        if candidate.get("peer_tier") == "direct"
+    )
+
+    extended_count = sum(
+        1 for candidate in candidates
+        if candidate.get("peer_tier") == "extended"
+    )
+
+    return {
+        "sector": discovery.get("sector"),
+        "industry": discovery.get("industry"),
+        "exchange": discovery.get("exchange"),
+        "currency": discovery.get("currency"),
+
+        "candidates_discovered": len(candidates),
+
+        "direct_candidates_discovered": direct_count,
+
+        "extended_candidates_discovered": extended_count,
+
+        "discovery_reported_peer_count": discovery.get(
+            "peer_count"
+        ),
+
+        "eligible_candidates": len(ranked_candidates),
+
+        "new_profiles_checked": discovery.get(
+            "new_profiles_checked"
+        ),
+
+        "cached_profiles_available": discovery.get(
+            "cached_profiles_available"
+        ),
+
+        "international_candidates_discovered": discovery.get(
+            "international_peer_count",
+            0
+        ),
+
+        "international_profiles_checked": discovery.get(
+            "international_profiles_checked",
+            0
+        ),
+
+        "international_searches_performed": discovery.get(
+            "international_searches_performed",
+            0
+        ),
+
+        "international_fallback_profiles_checked": 0
+    }
 
 # =====================================================
 # FINANCIAL RECORD EXTRACTION
 # =====================================================
 
 def get_latest_record(records):
-    """Return the latest available financial record."""
+    """
+    Return the latest valid financial record.
 
-    if not records:
+    Safely handles missing sections, error dictionaries,
+    empty lists and invalid financial records.
+    """
+
+    if not isinstance(records, list):
+        return {}
+
+    valid_records = [
+        record
+        for record in records
+        if isinstance(record, dict)
+        and record.get("year") is not None
+    ]
+
+    if not valid_records:
         return {}
 
     return max(
-        records,
+        valid_records,
         key=lambda record: record.get("year", 0)
     )
 
@@ -54,6 +150,9 @@ def extract_comparison_metrics(report):
     )
 
     valuation = report.get("valuation_analysis", {})
+
+    if not isinstance(valuation, dict):
+        valuation = {}
 
     return {
         "revenue_growth": revenue.get("revenue_growth"),
@@ -108,14 +207,11 @@ def calculate_metric_similarity(
     peer_metrics: dict
 ) -> tuple[float, int]:
     """
-    Calculate similarity using available financial metrics.
-
-    Each metric is normalized so that one metric does not
-    dominate merely because it has a larger numerical scale.
+    Calculate financial similarity using available metrics.
 
     Returns:
-        similarity score between 0 and 100
-        number of comparable metrics
+        Similarity score between 0 and 100.
+        Number of comparable metrics.
     """
 
     weighted_similarity = 0.0
@@ -131,21 +227,18 @@ def calculate_metric_similarity(
             continue
 
         try:
-
             company_value = float(company_value)
             peer_value = float(peer_value)
 
         except (TypeError, ValueError):
             continue
 
-        if not math.isfinite(company_value):
+        if (
+            not math.isfinite(company_value)
+            or not math.isfinite(peer_value)
+        ):
             continue
 
-        if not math.isfinite(peer_value):
-            continue
-
-        # Relative difference, with protection against
-        # division by zero and very small denominators.
         denominator = max(
             abs(company_value),
             abs(peer_value),
@@ -163,7 +256,6 @@ def calculate_metric_similarity(
         comparable_metrics += 1
 
     if total_weight == 0:
-
         return 0.0, 0
 
     score = (
@@ -173,23 +265,23 @@ def calculate_metric_similarity(
     return round(score, 2), comparable_metrics
 
 
+# =====================================================
+# MARKET CAPITALIZATION SIMILARITY
+# =====================================================
+
 def calculate_market_cap_similarity(
     company_market_cap: Any,
     peer_market_cap: Any
 ) -> float:
     """
-    Compare market capitalisations on a logarithmic scale.
-
-    This avoids excessively favouring the largest companies.
+    Compare market capitalizations on a logarithmic scale.
     """
 
     try:
-
         company_market_cap = float(company_market_cap)
         peer_market_cap = float(peer_market_cap)
 
     except (TypeError, ValueError):
-
         return 0.0
 
     if (
@@ -209,6 +301,41 @@ def calculate_market_cap_similarity(
 
 
 # =====================================================
+# MARKET CAPITALIZATION ELIGIBILITY
+# =====================================================
+
+def is_market_cap_eligible(
+    company_market_cap: Any,
+    peer_market_cap: Any
+) -> bool:
+    """
+    Check whether a candidate is sufficiently large
+    relative to the target company.
+    """
+
+    try:
+        company_market_cap = float(company_market_cap)
+        peer_market_cap = float(peer_market_cap)
+
+    except (TypeError, ValueError):
+        return False
+
+    if (
+        not math.isfinite(company_market_cap)
+        or not math.isfinite(peer_market_cap)
+        or company_market_cap <= 0
+        or peer_market_cap <= 0
+    ):
+        return False
+
+    market_cap_ratio = (
+        peer_market_cap / company_market_cap
+    )
+
+    return market_cap_ratio >= MINIMUM_MARKET_CAP_RATIO
+
+
+# =====================================================
 # PEER RANKING
 # =====================================================
 
@@ -218,27 +345,77 @@ def rank_peer_candidates(
     candidates: list[dict]
 ) -> list[dict]:
     """
-    Rank discovered peers using market capitalisation.
+    Filter and rank peer candidates using USD-normalized
+    market capitalization.
 
-    Financial similarity is added after fundamental
-    reports are retrieved in compare_with_peers().
+    Candidates with missing currencies or failed currency
+    conversions are rejected.
     """
 
     ranked = []
 
     target_market_cap = target_profile.get("market_cap")
+    target_currency = target_profile.get("currency")
+
+    # -------------------------------------------------
+    # NORMALIZE TARGET MARKET CAP TO USD
+    # -------------------------------------------------
+
+    target_market_cap_usd = normalize_market_cap_to_usd(
+        target_market_cap,
+        target_currency
+    )
+
+    if target_market_cap_usd is None:
+        return []
 
     for candidate in candidates:
 
         peer_market_cap = candidate.get("market_cap")
+        peer_currency = candidate.get("currency")
+
+        # ---------------------------------------------
+        # NORMALIZE PEER MARKET CAP TO USD
+        # ---------------------------------------------
+
+        peer_market_cap_usd = normalize_market_cap_to_usd(
+            peer_market_cap,
+            peer_currency
+        )
+
+        # Reject if conversion is unavailable.
+        if peer_market_cap_usd is None:
+            continue
+
+        # ---------------------------------------------
+        # MARKET CAP ELIGIBILITY
+        # ---------------------------------------------
+
+        if not is_market_cap_eligible(
+            target_market_cap_usd,
+            peer_market_cap_usd
+        ):
+            continue
+
+        # ---------------------------------------------
+        # MARKET CAP SIMILARITY
+        # ---------------------------------------------
 
         market_similarity = calculate_market_cap_similarity(
-            target_market_cap,
-            peer_market_cap
+            target_market_cap_usd,
+            peer_market_cap_usd
         )
 
         ranked.append({
             **candidate,
+
+            "market_cap_usd": round(
+                peer_market_cap_usd,
+                2
+            ),
+
+            "market_cap_original_currency": peer_currency,
+
             "market_cap_similarity": round(
                 market_similarity * 100,
                 2
@@ -251,8 +428,6 @@ def rank_peer_candidates(
     )
 
     return ranked
-
-
 # =====================================================
 # MAIN PEER COMPARISON
 # =====================================================
@@ -265,7 +440,6 @@ def compare_with_peers(ticker: str):
     """
 
     if not isinstance(ticker, str) or not ticker.strip():
-
         raise ValueError(
             "Ticker symbol cannot be empty."
         )
@@ -328,13 +502,19 @@ def compare_with_peers(ticker: str):
         }
 
     # -------------------------------------------------
-    # STEP 3: RANK CANDIDATES
+    # STEP 3: FILTER AND RANK CANDIDATES
     # -------------------------------------------------
 
     ranked_candidates = rank_peer_candidates(
         target_profile,
         company_metrics,
         candidates
+    )
+
+    discovery_details = build_discovery_details(
+        discovery,
+        candidates,
+        ranked_candidates
     )
 
     # -------------------------------------------------
@@ -370,15 +550,26 @@ def compare_with_peers(ticker: str):
                 )
             )
 
+            # Reject peers with insufficient comparable data.
+            if comparable_metrics < MINIMUM_COMPARABLE_METRICS:
+                continue
+
+            peer_company = peer_report.get("company", {})
+
+            if not isinstance(peer_company, dict):
+                peer_company = {}
+
             peer_results.append({
                 "ticker": peer_ticker,
 
-                "company_name": peer_report.get(
-                    "company", {}
-                ).get(
+                "company_name": peer_company.get(
                     "company_name",
                     candidate.get("company_name")
                 ),
+
+                "peer_tier": candidate.get("peer_tier"),
+                "exchange": candidate.get("exchange"),
+                "currency": candidate.get("currency"),
 
                 "metrics": peer_metrics,
 
@@ -403,7 +594,164 @@ def compare_with_peers(ticker: str):
             )
 
     # -------------------------------------------------
-    # STEP 5: RANK USING FINANCIAL SIMILARITY
+    # STEP 4B: INTERNATIONAL FALLBACK
+    # -------------------------------------------------
+
+    international_profiles_checked = 0
+    international_searches_performed = 0
+    international_candidates_discovered = 0
+    international_fallback_profiles_checked = 0
+    international_fallback_searches_performed = 0
+
+    if len(peer_results) < MINIMUM_VALID_PEERS:
+
+        existing_peers = list(candidates)
+
+        try:
+
+            (
+                international_candidates,
+                international_profiles_checked,
+                international_searches_performed,
+            ) = discover_international_peers(
+                target_profile=target_profile,
+                existing_peers=existing_peers,
+            )
+
+            international_candidates_discovered = len(
+                international_candidates
+            )
+
+            international_ranked_candidates = (
+                rank_peer_candidates(
+                    target_profile,
+                    company_metrics,
+                    international_candidates,
+                )
+            )
+
+            for candidate in international_ranked_candidates:
+
+                if len(peer_results) >= MAX_FINAL_PEERS:
+                    break
+
+                peer_ticker = candidate.get("ticker")
+
+                if not peer_ticker or peer_ticker == ticker:
+                    continue
+
+                # Avoid duplicate tickers.
+                if any(
+                    peer.get("ticker") == peer_ticker
+                    for peer in peer_results
+                ):
+                    continue
+
+                try:
+
+                    peer_report = generate_fundamental_report(
+                        peer_ticker
+                    )
+
+                    peer_metrics = extract_comparison_metrics(
+                        peer_report
+                    )
+
+                    (
+                        financial_similarity,
+                        comparable_metrics,
+                    ) = calculate_metric_similarity(
+                        company_metrics,
+                        peer_metrics,
+                    )
+
+                    if comparable_metrics < MINIMUM_COMPARABLE_METRICS:
+                        continue
+
+                    peer_company = peer_report.get(
+                        "company",
+                        {}
+                    )
+
+                    if not isinstance(peer_company, dict):
+                        peer_company = {}
+
+                    peer_results.append({
+                        "ticker": peer_ticker,
+
+                        "company_name": peer_company.get(
+                            "company_name",
+                            candidate.get("company_name")
+                        ),
+
+                        "peer_tier": "international",
+                        "exchange": candidate.get("exchange"),
+                        "currency": candidate.get("currency"),
+
+                        "metrics": peer_metrics,
+
+                        "market_cap": candidate.get(
+                            "market_cap"
+                        ),
+
+                        "market_cap_similarity": candidate.get(
+                            "market_cap_similarity"
+                        ),
+
+                        "financial_similarity": financial_similarity,
+
+                        "comparable_metrics": comparable_metrics,
+                    })
+
+                except Exception as error:
+
+                    print(
+                        f"International peer financial data "
+                        f"unavailable for {peer_ticker}: {error}"
+                    )
+
+        except Exception as error:
+
+            print(
+                f"International peer discovery failed for "
+                f"{ticker}: {error}"
+            )
+
+    # -------------------------------------------------
+    # UPDATE INTERNATIONAL DISCOVERY STATISTICS
+    # -------------------------------------------------
+
+    international_fallback_profiles_checked = (
+        international_profiles_checked
+    )
+
+    international_fallback_searches_performed = (
+        international_searches_performed
+    )
+
+    discovery_details[
+        "international_fallback_profiles_checked"
+    ] = international_fallback_profiles_checked
+
+    discovery_details[
+        "international_fallback_searches_performed"
+    ] = international_fallback_searches_performed
+
+    discovery_details[
+        "international_fallback_candidates_discovered"
+    ] = international_candidates_discovered
+
+    discovery_details[
+        "international_candidates_discovered"
+    ] = (
+        discovery_details.get(
+            "international_candidates_discovered",
+            0
+        ) + international_candidates_discovered
+    )
+
+    # -------------------------------------------------
+    # STEP 5: FINAL RANKING
     # -------------------------------------------------
 
     peer_results.sort(
@@ -435,11 +783,16 @@ def compare_with_peers(ticker: str):
 
             "peer_discovery_method": "dynamic",
 
+            "peer_discovery_details": discovery_details,
+
             "peer_count": len(peer_results),
 
+            "peers": peer_results,
+
             "message": (
-                "Insufficient peer financial reports "
-                "were available for a reliable comparison."
+                "Insufficient suitable peer financial reports "
+                "were available after market capitalization "
+                "and financial data quality filtering."
             )
         }
 
@@ -464,18 +817,7 @@ def compare_with_peers(ticker: str):
 
         "peer_discovery_method": "dynamic",
 
-        "peer_discovery_details": {
-            "sector": discovery.get("sector"),
-            "industry": discovery.get("industry"),
-            "exchange": discovery.get("exchange"),
-            "currency": discovery.get("currency"),
-            "candidates_discovered": discovery.get(
-                "peer_count"
-            ),
-            "new_profiles_checked": discovery.get(
-                "new_profiles_checked"
-            )
-        },
+        "peer_discovery_details": discovery_details,
 
         "peer_count": len(peer_results),
 
