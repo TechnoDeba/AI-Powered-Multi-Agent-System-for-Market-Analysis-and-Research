@@ -21,6 +21,7 @@ from models import ResearchTask, AgentTask, User
 from routes.authentication import get_current_user
 
 from services.stock_data_service import collect_stock_data
+from services.company_profile_service import get_company_profile
 
 from agents.technical_agent import run_technical_agent
 from agents.fundamental_agent import run_fundamental_agent
@@ -744,6 +745,43 @@ def execute_supervisor(
     # -------------------------------------------------
     # GENERATE CENTRAL RESEARCH REPORT
     # -------------------------------------------------
+    # -------------------------------------------------
+    # ATTACH COMPANY PROFILE METADATA
+    # -------------------------------------------------
+
+    try:
+
+        company_profile = get_company_profile(
+            research_task.ticker
+        )
+
+        if isinstance(company_profile, dict):
+
+            final_report["company_profile"] = (
+                company_profile.copy()
+            )
+
+            print(
+                f"[REPORT_PROFILE_DIAGNOSTIC] "
+                f"{research_task.ticker}: "
+                "Company profile attached successfully."
+            )
+
+        else:
+
+            print(
+                f"[REPORT_PROFILE_DIAGNOSTIC] "
+                f"{research_task.ticker}: "
+                "Company profile unavailable."
+            )
+
+    except Exception as error:
+
+        print(
+            f"[REPORT_PROFILE_DIAGNOSTIC] "
+            f"{research_task.ticker}: "
+            f"Profile lookup failed: {error}"
+        )
 
     try:
 

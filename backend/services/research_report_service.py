@@ -768,21 +768,43 @@ def generate_company_overview(report: dict) -> dict:
         report.get("technical_analysis_data")
     )
 
+    profile = _as_dict(
+        report.get("company_profile")
+    )
+
     return {
         "company_name": (
             company.get("company_name")
+            or profile.get("company_name")
             or technical.get("company_name")
         ),
+
         "ticker": (
             company.get("ticker")
+            or profile.get("ticker")
             or technical.get("ticker")
         ),
-        "sector": company.get("sector"),
-        "industry": company.get("industry"),
-        "currency": company.get("currency"),
-        "market_cap": company.get("market_cap")
-    }
 
+        "sector": (
+            company.get("sector")
+            or profile.get("sector")
+        ),
+
+        "industry": (
+            company.get("industry")
+            or profile.get("industry")
+        ),
+
+        "currency": (
+            company.get("currency")
+            or profile.get("currency")
+        ),
+
+        "market_cap": (
+            company.get("market_cap")
+            or profile.get("market_cap")
+        ),
+    }
 
 # ------------------------------------------------------------
 # 5. DATA LIMITATIONS AND UNCERTAINTY

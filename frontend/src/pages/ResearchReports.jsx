@@ -4258,6 +4258,13 @@ function ResearchReports() {
                 </div>
                 {section.key === "executive_summary" ? (
                   <ExecutiveSummary data={report[section.key]} />
+                ) : section.key === "company_overview" ? (
+                  <ReportValue
+                    value={
+                      report.company_overview ||
+                      report.fundamental_analysis?.company
+                    }
+                  />
                 ) : section.key === "peer_comparison" ? (
                   <PeerComparison data={report[section.key]} />
                 ) : section.key === "fundamental_analysis" ? (
