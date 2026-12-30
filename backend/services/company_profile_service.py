@@ -48,7 +48,7 @@ YAHOO_EXCHANGE_MAP = {
     "NSE": "NSE",
     "BSE": "BSE",
 
-        # International exchanges
+    # International exchanges
     "MEX": "MEXICO",
     "LSE": "LONDON",
     "JPX": "TOKYO",
@@ -318,7 +318,17 @@ def get_company_profile(
 
         info = stock.info or {}
 
+        # -------------------------------------------------
+        # Validate Yahoo Finance response
+        # -------------------------------------------------
+
         if not isinstance(info, dict) or not info:
+
+            print(
+                f"[PEER_PROFILE_DIAGNOSTIC] {ticker}: "
+                "Yahoo Finance returned empty or invalid "
+                "profile data."
+            )
 
             return None
 
@@ -354,6 +364,12 @@ def get_company_profile(
 
         if profile["quote_type"] != "EQUITY":
 
+            print(
+                f"[PEER_PROFILE_DIAGNOSTIC] {ticker}: "
+                f"Unexpected quote type: "
+                f"{profile['quote_type']!r}"
+            )
+
             return None
 
         required_fields = [
@@ -367,11 +383,24 @@ def get_company_profile(
 
             value = profile.get(field)
 
-            if not isinstance(value, str) or not value.strip():
+            if (
+                not isinstance(value, str)
+                or not value.strip()
+            ):
+
+                print(
+                    f"[PEER_PROFILE_DIAGNOSTIC] {ticker}: "
+                    f"Required profile field '{field}' "
+                    f"is missing or invalid. "
+                    f"Received value: {value!r}"
+                )
 
                 return None
 
-        # Validate market capitalization when available.
+        # -------------------------------------------------
+        # Validate market capitalization
+        # -------------------------------------------------
+
         market_cap = profile.get("market_cap")
 
         if market_cap is not None:
@@ -423,8 +452,9 @@ def get_company_profile(
     except Exception as error:
 
         print(
-            f"Company profile retrieval failed for "
-            f"{ticker}: {error}"
+            f"[PEER_PROFILE_DIAGNOSTIC] "
+            f"Company profile retrieval failed "
+            f"for {ticker}: {type(error).__name__}: {error}"
         )
 
         return None
@@ -508,7 +538,7 @@ def are_profiles_compatible(
 
 def get_cached_company_profiles() -> list[dict[str, Any]]:
     """
-    Return only valid, non-expired company profiles.
+    Return only valid, non-expired cached company profiles.
 
     Expired or malformed cache entries are excluded so
     peer discovery can retrieve updated information.
