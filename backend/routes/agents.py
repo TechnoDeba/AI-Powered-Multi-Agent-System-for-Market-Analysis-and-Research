@@ -187,6 +187,7 @@ def with_supervisor_locks(func):
     return wrapper
 
 
+
 # =====================================================
 # 1. EXECUTE ONE INDEPENDENT AGENT
 # =====================================================
@@ -212,11 +213,17 @@ def execute_independent_agent(
     ).first()
 
     if research_task is None:
-
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Research task not found.",
         )
+
+    # Preserve values before releasing the DB transaction.
+    company_name = research_task.company_name
+    ticker = research_task.ticker
+    market = research_task.market
+    analysis_period = research_task.analysis_period
+    user_id = current_user.id
 
     # -------------------------------------------------
     # VERIFY REQUEST DETAILS
@@ -224,15 +231,14 @@ def execute_independent_agent(
 
     if (
         request.company_name.strip().lower()
-        != research_task.company_name.strip().lower()
+        != company_name.strip().lower()
         or request.ticker.strip().upper()
-        != research_task.ticker.strip().upper()
+        != ticker.strip().upper()
         or request.market.strip().upper()
-        != research_task.market.strip().upper()
+        != market.strip().upper()
         or request.analysis_period.strip()
-        != research_task.analysis_period.strip()
+        != analysis_period.strip()
     ):
-
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
@@ -246,43 +252,52 @@ def execute_independent_agent(
     # -------------------------------------------------
 
     agent_name = request.agent_name
-
     agent_function = AGENT_FUNCTIONS.get(agent_name)
 
     if agent_function is None:
-
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unsupported specialist agent.",
         )
 
     # -------------------------------------------------
+    # RELEASE INITIAL DATABASE TRANSACTION
+    # -------------------------------------------------
+
+    db.rollback()
+
+    # -------------------------------------------------
     # ACQUIRE SHARED EXECUTION LOCK
     # -------------------------------------------------
 
-    # A separate database session is necessary because
-    # execute_agent_with_persistence() commits multiple
-    # times during agent execution.
+    lock_connection = engine.connect()
 
-    lock_db = SessionLocal()
-
+    global_lock_acquired = False
+    lock_acquired = False
 
     try:
 
-        global_lock_acquired = lock_db.execute(
-            text(
-                "SELECT pg_try_advisory_xact_lock("
-                ":lock_namespace, :lock_id)"
-            ),
-            {
-                "lock_namespace": GLOBAL_SUPERVISOR_LOCK_NAMESPACE,
-                "lock_id": GLOBAL_SUPERVISOR_LOCK_ID,
-            },
-        ).scalar()
+        # -------------------------------------------------
+        # ACQUIRE GLOBAL LOCK
+        # -------------------------------------------------
+
+        global_lock_acquired = bool(
+            lock_connection.execute(
+                text(
+                    "SELECT pg_try_advisory_lock("
+                    ":lock_namespace, :lock_id)"
+                ),
+                {
+                    "lock_namespace": GLOBAL_SUPERVISOR_LOCK_NAMESPACE,
+                    "lock_id": GLOBAL_SUPERVISOR_LOCK_ID,
+                },
+            ).scalar()
+        )
+
+        # Close transaction; session-level lock remains held.
+        lock_connection.commit()
 
         if not global_lock_acquired:
-            lock_db.rollback()
-
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
@@ -291,19 +306,27 @@ def execute_independent_agent(
                 ),
             )
 
-        lock_acquired = lock_db.execute(
-            text(
-                "SELECT pg_try_advisory_xact_lock("
-                ":lock_namespace, :research_id)"
-            ),
-            {
-                "lock_namespace": EXECUTION_LOCK_NAMESPACE,
-                "research_id": research_id,
-            },
-        ).scalar()
+        # -------------------------------------------------
+        # ACQUIRE RESEARCH-SPECIFIC LOCK
+        # -------------------------------------------------
+
+        lock_acquired = bool(
+            lock_connection.execute(
+                text(
+                    "SELECT pg_try_advisory_lock("
+                    ":lock_namespace, :research_id)"
+                ),
+                {
+                    "lock_namespace": EXECUTION_LOCK_NAMESPACE,
+                    "research_id": research_id,
+                },
+            ).scalar()
+        )
+
+        # Close transaction; both locks remain held.
+        lock_connection.commit()
 
         if not lock_acquired:
-
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
@@ -319,13 +342,12 @@ def execute_independent_agent(
         try:
 
             stock_data = collect_stock_data(
-                ticker=research_task.ticker,
-                market=research_task.market,
-                period=research_task.analysis_period,
+                ticker=ticker,
+                market=market,
+                period=analysis_period,
             )
 
             if not isinstance(stock_data, dict) or not stock_data:
-
                 raise ValueError(
                     "Stock data collection returned no usable data."
                 )
@@ -349,14 +371,13 @@ def execute_independent_agent(
         # -------------------------------------------------
 
         agent_state = {
-
             "research_id": research_id,
-            "user_id": current_user.id,
+            "user_id": user_id,
 
-            "company_name": research_task.company_name,
-            "ticker": research_task.ticker,
-            "market": research_task.market,
-            "analysis_period": research_task.analysis_period,
+            "company_name": company_name,
+            "ticker": ticker,
+            "market": market,
+            "analysis_period": analysis_period,
 
             "execution_mode": "independent",
             "selected_agent": agent_name,
@@ -382,7 +403,7 @@ def execute_independent_agent(
             result = execute_agent_with_persistence(
                 db=db,
                 research_id=research_id,
-                user_id=current_user.id,
+                user_id=user_id,
                 agent_name=agent_name,
                 agent_function=agent_function,
                 agent_state=agent_state,
@@ -414,9 +435,9 @@ def execute_independent_agent(
             "agent_task_id": result["agent_task_id"],
             "research_id": research_id,
 
-            "company_name": research_task.company_name,
-            "ticker": research_task.ticker,
-            "market": research_task.market,
+            "company_name": company_name,
+            "ticker": ticker,
+            "market": market,
 
             "agent_name": agent_name,
             "status": result["status"],
@@ -429,12 +450,49 @@ def execute_independent_agent(
 
     finally:
 
-        # Releases the transaction-level advisory lock.
-        # This runs on success, failure, and HTTP errors.
+        try:
 
-        lock_db.rollback()
-        lock_db.close()
+            if lock_acquired:
+                unlocked = lock_connection.execute(
+                    text(
+                        "SELECT pg_advisory_unlock("
+                        ":lock_namespace, :research_id)"
+                    ),
+                    {
+                        "lock_namespace": EXECUTION_LOCK_NAMESPACE,
+                        "research_id": research_id,
+                    },
+                ).scalar()
 
+                if not unlocked:
+                    raise RuntimeError(
+                        "Failed to release research advisory lock."
+                    )
+
+            if global_lock_acquired:
+                unlocked = lock_connection.execute(
+                    text(
+                        "SELECT pg_advisory_unlock("
+                        ":lock_namespace, :lock_id)"
+                    ),
+                    {
+                        "lock_namespace": GLOBAL_SUPERVISOR_LOCK_NAMESPACE,
+                        "lock_id": GLOBAL_SUPERVISOR_LOCK_ID,
+                    },
+                ).scalar()
+
+                if not unlocked:
+                    raise RuntimeError(
+                        "Failed to release global advisory lock."
+                    )
+
+            lock_connection.commit()
+
+        except Exception:
+            lock_connection.invalidate()
+
+        finally:
+            lock_connection.close()
 
 # =====================================================
 # 2. EXECUTE COMPLETE SUPERVISOR WORKFLOW

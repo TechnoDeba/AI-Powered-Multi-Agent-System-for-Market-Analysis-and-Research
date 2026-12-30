@@ -5,31 +5,61 @@ from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from config import DATABASE_URL
 
 
-# Create PostgreSQL connection
+# --------------------------------------------------
+# PostgreSQL CONNECTION POOL
+# --------------------------------------------------
+
 engine = create_engine(
     DATABASE_URL,
-    pool_pre_ping=True
+
+    # Detect and replace stale connections.
+    pool_pre_ping=True,
+
+    # Recycle connections periodically.
+    pool_recycle=300,
+
+    # Keep the pool small for Render's limited resources.
+    pool_size=3,
+    max_overflow=2,
+
+    # Avoid waiting indefinitely for a connection.
+    pool_timeout=30,
+
+    # Connection establishment timeout.
+    connect_args={
+        "connect_timeout": 10,
+    },
 )
 
 
-# Create database session
+# --------------------------------------------------
+# DATABASE SESSION
+# --------------------------------------------------
+
 SessionLocal = sessionmaker(
     autocommit=False,
     autoflush=False,
-    bind=engine
+    bind=engine,
 )
 
 
-# Base class for database models
+# --------------------------------------------------
+# DECLARATIVE BASE
+# --------------------------------------------------
+
 class Base(DeclarativeBase):
     pass
 
 
-# Database dependency for FastAPI
+# --------------------------------------------------
+# FASTAPI DATABASE DEPENDENCY
+# --------------------------------------------------
+
 def get_db():
     db = SessionLocal()
 
     try:
         yield db
+
     finally:
         db.close()
