@@ -6,7 +6,10 @@ import time
 from typing import Any
 
 import yfinance as yf
+from datetime import datetime, timezone
 
+from database import SessionLocal
+from models import CompanyProfile
 
 # =====================================================
 # CONFIGURATION
@@ -196,6 +199,168 @@ def save_profile_cache(cache: dict) -> None:
 # Load cache when the service module is initialized.
 _PROFILE_CACHE = load_profile_cache()
 
+# =====================================================
+# POSTGRESQL PROFILE CACHE
+# =====================================================
+
+def get_db_profile(
+    ticker: str,
+) -> dict[str, Any] | None:
+    """
+    Retrieve a company profile from PostgreSQL.
+
+    Returns the existing cache-entry structure so that
+    existing cache validation can be reused.
+    """
+
+    try:
+
+        with SessionLocal() as db:
+
+            record = (
+                db.query(CompanyProfile)
+                .filter(
+                    CompanyProfile.ticker == ticker
+                )
+                .first()
+            )
+
+            if record is None:
+                return None
+
+            profile = {
+                "ticker": record.ticker,
+                "company_name": record.company_name,
+                "exchange": record.exchange,
+                "quote_type": record.quote_type,
+                "sector": record.sector,
+                "industry": record.industry,
+                "business_summary": record.business_summary,
+                "currency": record.currency,
+                "market_cap": record.market_cap,
+            }
+
+            cached_at = record.cached_at
+
+            if cached_at is None:
+                return None
+
+            if cached_at.tzinfo is None:
+                cached_at = cached_at.replace(
+                    tzinfo=timezone.utc
+                )
+
+            return {
+                "cached_at": cached_at.timestamp(),
+                "profile": normalize_cached_profile(profile),
+            }
+
+    except Exception as error:
+
+        print(
+            f"[PROFILE_DB_DIAGNOSTIC] "
+            f"Database profile read failed for "
+            f"{ticker}: {type(error).__name__}: {error}"
+        )
+
+        return None
+
+
+def save_db_profile(
+    profile: dict[str, Any],
+) -> bool:
+    """
+    Store a validated company profile in PostgreSQL.
+
+    Incomplete profiles are rejected. Existing records
+    are not overwritten with invalid data.
+    """
+
+    ticker = profile.get("ticker")
+
+    if not isinstance(ticker, str) or not ticker.strip():
+        return False
+
+    required_fields = [
+        "company_name",
+        "exchange",
+        "quote_type",
+        "sector",
+        "industry",
+        "currency",
+    ]
+
+    if profile.get("quote_type") != "EQUITY":
+        return False
+
+    for field in required_fields:
+
+        value = profile.get(field)
+
+        if not isinstance(value, str) or not value.strip():
+            return False
+
+    try:
+
+        with SessionLocal() as db:
+
+            record = (
+                db.query(CompanyProfile)
+                .filter(
+                    CompanyProfile.ticker == ticker
+                )
+                .first()
+            )
+
+            if record is None:
+
+                record = CompanyProfile(
+                    ticker=ticker
+                )
+
+                db.add(record)
+
+            record.company_name = profile["company_name"]
+            record.exchange = normalize_exchange_name(
+                profile["exchange"]
+            )
+            record.quote_type = profile["quote_type"]
+            record.sector = profile["sector"]
+            record.industry = profile["industry"]
+            record.business_summary = profile.get(
+                "business_summary"
+            )
+            record.currency = profile["currency"]
+            record.market_cap = profile.get("market_cap")
+            record.cached_at = datetime.now(timezone.utc)
+
+            db.commit()
+
+            return True
+
+    except Exception as error:
+
+        print(
+            f"[PROFILE_DB_DIAGNOSTIC] "
+            f"Database profile save failed for "
+            f"{ticker}: {type(error).__name__}: {error}"
+        )
+
+        return False
+
+
+def profile_to_cache_entry(
+    profile: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Convert a profile dictionary into the existing
+    JSON cache-entry structure.
+    """
+
+    return {
+        "cached_at": time.time(),
+        "profile": normalize_cached_profile(profile),
+    }
 
 # =====================================================
 # CACHE VALIDATION
@@ -243,16 +408,18 @@ def get_company_profile(
     force_refresh: bool = False,
 ) -> dict[str, Any] | None:
     """
-    Retrieve a company's profile from Yahoo Finance.
+    Retrieve a company's profile using PostgreSQL,
+    the legacy JSON cache, and Yahoo Finance.
 
-    Behaviour:
+    Priority:
+    1. Fresh PostgreSQL profile.
+    2. Fresh JSON profile.
+    3. Yahoo Finance refresh.
+    4. Last known valid profile if refresh fails.
 
-    1. Reuse a valid cached profile.
-    2. Normalize cached exchange information.
-    3. Fetch from Yahoo Finance when necessary.
-    4. Reject invalid or incomplete profiles.
-    5. Preserve existing cached data if refresh fails.
-    6. Cache valid profiles for seven days.
+    Only validated Yahoo profiles are stored.
+    Expired PostgreSQL profiles remain available as
+    fallback but are not returned by peer-cache listing.
     """
 
     # -------------------------------------------------
@@ -260,67 +427,120 @@ def get_company_profile(
     # -------------------------------------------------
 
     if not isinstance(ticker, str) or not ticker.strip():
-
         return None
 
     ticker = ticker.strip().upper()
-
     current_time = time.time()
 
     # -------------------------------------------------
-    # Check existing cache
+    # Retrieve PostgreSQL profile
+    # -------------------------------------------------
+
+    db_entry = get_db_profile(ticker)
+
+    # -------------------------------------------------
+    # Retrieve legacy JSON profile
     # -------------------------------------------------
 
     with CACHE_LOCK:
+        json_entry = _PROFILE_CACHE.get(ticker)
 
-        cached_entry = _PROFILE_CACHE.get(ticker)
-
-        if (
-            not force_refresh
-            and is_cache_entry_valid(
-                cached_entry,
-                current_time,
-            )
-        ):
-
-            cached_profile = normalize_cached_profile(
-                cached_entry["profile"]
-            )
-
-            # Migrate old exchange codes in memory and disk.
-            if (
-                cached_profile
-                != cached_entry["profile"]
-            ):
-
-                cached_entry["profile"] = cached_profile
-
-                try:
-
-                    save_profile_cache(_PROFILE_CACHE)
-
-                except Exception as error:
-
-                    print(
-                        f"Company profile cache migration "
-                        f"failed for {ticker}: {error}"
+        if isinstance(json_entry, dict):
+            json_entry = {
+                "cached_at": json_entry.get("cached_at"),
+                "profile": (
+                    json_entry.get("profile", {}).copy()
+                    if isinstance(
+                        json_entry.get("profile"),
+                        dict,
                     )
-
-            return cached_profile.copy()
+                    else None
+                ),
+            }
 
     # -------------------------------------------------
-    # Fetch profile from Yahoo Finance
+    # Validate previously stored profiles
+    # -------------------------------------------------
+
+    def usable_profile(entry):
+
+        if not isinstance(entry, dict):
+            return None
+
+        profile = entry.get("profile")
+
+        if not isinstance(profile, dict):
+            return None
+
+        profile = normalize_cached_profile(profile)
+
+        if profile.get("quote_type") != "EQUITY":
+            return None
+
+        required_fields = [
+            "company_name",
+            "exchange",
+            "sector",
+            "industry",
+            "currency",
+        ]
+
+        for field in required_fields:
+
+            value = profile.get(field)
+
+            if not isinstance(value, str) or not value.strip():
+                return None
+
+        return profile
+
+    db_profile = usable_profile(db_entry)
+    json_profile = usable_profile(json_entry)
+
+    # PostgreSQL is the preferred stale fallback.
+    stale_profile = db_profile or json_profile
+
+    # -------------------------------------------------
+    # 1. Fresh PostgreSQL cache
+    # -------------------------------------------------
+
+    if (
+        not force_refresh
+        and db_profile is not None
+        and is_cache_entry_valid(
+            db_entry,
+            current_time,
+        )
+    ):
+
+        return db_profile.copy()
+
+    # -------------------------------------------------
+    # 2. Fresh legacy JSON cache
+    # -------------------------------------------------
+
+    if (
+        not force_refresh
+        and json_profile is not None
+        and is_cache_entry_valid(
+            json_entry,
+            current_time,
+        )
+    ):
+
+        # Migrate the existing JSON profile into PostgreSQL.
+        save_db_profile(json_profile)
+
+        return json_profile.copy()
+
+    # -------------------------------------------------
+    # 3. Fetch profile from Yahoo Finance
     # -------------------------------------------------
 
     try:
 
         stock = yf.Ticker(ticker)
-
         info = stock.info or {}
-
-        # -------------------------------------------------
-        # Validate Yahoo Finance response
-        # -------------------------------------------------
 
         if not isinstance(info, dict) or not info:
 
@@ -330,7 +550,11 @@ def get_company_profile(
                 "profile data."
             )
 
-            return None
+            return (
+                stale_profile.copy()
+                if stale_profile is not None
+                else None
+            )
 
         profile = {
             "ticker": ticker,
@@ -351,7 +575,9 @@ def get_company_profile(
 
             "industry": info.get("industry"),
 
-            "business_summary": info.get("longBusinessSummary"),
+            "business_summary": info.get(
+                "longBusinessSummary"
+            ),
 
             "currency": info.get("currency"),
 
@@ -359,7 +585,7 @@ def get_company_profile(
         }
 
         # -------------------------------------------------
-        # Validate company profile
+        # Validate quote type
         # -------------------------------------------------
 
         if profile["quote_type"] != "EQUITY":
@@ -370,7 +596,15 @@ def get_company_profile(
                 f"{profile['quote_type']!r}"
             )
 
-            return None
+            return (
+                stale_profile.copy()
+                if stale_profile is not None
+                else None
+            )
+
+        # -------------------------------------------------
+        # Validate required fields
+        # -------------------------------------------------
 
         required_fields = [
             "exchange",
@@ -395,7 +629,11 @@ def get_company_profile(
                     f"Received value: {value!r}"
                 )
 
-                return None
+                return (
+                    stale_profile.copy()
+                    if stale_profile is not None
+                    else None
+                )
 
         # -------------------------------------------------
         # Validate market capitalization
@@ -410,7 +648,6 @@ def get_company_profile(
                 profile["market_cap"] = float(market_cap)
 
                 if profile["market_cap"] < 0:
-
                     profile["market_cap"] = None
 
             except (TypeError, ValueError, OverflowError):
@@ -418,34 +655,40 @@ def get_company_profile(
                 profile["market_cap"] = None
 
         # -------------------------------------------------
-        # Save valid profile
+        # Save validated profile to PostgreSQL
+        # -------------------------------------------------
+
+        save_db_profile(profile)
+
+        # -------------------------------------------------
+        # Update legacy JSON cache
         # -------------------------------------------------
 
         with CACHE_LOCK:
 
-            # Preserve the old entry if saving fails.
             previous_entry = _PROFILE_CACHE.get(ticker)
 
-            _PROFILE_CACHE[ticker] = {
-                "cached_at": time.time(),
-                "profile": profile,
-            }
+            _PROFILE_CACHE[ticker] = profile_to_cache_entry(
+                profile
+            )
 
             try:
 
                 save_profile_cache(_PROFILE_CACHE)
 
-            except Exception:
+            except Exception as error:
 
                 if previous_entry is not None:
-
                     _PROFILE_CACHE[ticker] = previous_entry
 
                 else:
-
                     _PROFILE_CACHE.pop(ticker, None)
 
-                raise
+                print(
+                    f"[PROFILE_CACHE_DIAGNOSTIC] "
+                    f"JSON cache update failed for "
+                    f"{ticker}: {error}"
+                )
 
         return profile.copy()
 
@@ -454,11 +697,136 @@ def get_company_profile(
         print(
             f"[PEER_PROFILE_DIAGNOSTIC] "
             f"Company profile retrieval failed "
-            f"for {ticker}: {type(error).__name__}: {error}"
+            f"for {ticker}: "
+            f"{type(error).__name__}: {error}"
         )
+
+        # -------------------------------------------------
+        # 4. Preserve last known valid profile
+        # -------------------------------------------------
+
+        if stale_profile is not None:
+
+            print(
+                f"[PROFILE_CACHE_DIAGNOSTIC] "
+                f"Using previously stored profile "
+                f"for {ticker}."
+            )
+
+            return stale_profile.copy()
 
         return None
 
+# =====================================================
+# GET NON-EXPIRED CACHED PROFILES
+# =====================================================
+
+def get_cached_company_profiles() -> list[dict[str, Any]]:
+    """
+    Return fresh company profiles from PostgreSQL and
+    the legacy JSON cache.
+
+    Expired and malformed profiles are excluded.
+    PostgreSQL takes priority when duplicate tickers exist.
+    """
+
+    current_time = time.time()
+    profiles_by_ticker = {}
+
+    # -------------------------------------------------
+    # 1. Retrieve fresh PostgreSQL profiles
+    # -------------------------------------------------
+
+    try:
+
+        with SessionLocal() as db:
+
+            records = (
+                db.query(CompanyProfile)
+                .all()
+            )
+
+            for record in records:
+
+                entry = {
+                    "cached_at": (
+                        record.cached_at.replace(
+                            tzinfo=timezone.utc
+                        ).timestamp()
+                        if record.cached_at
+                        and record.cached_at.tzinfo is None
+                        else record.cached_at.timestamp()
+                        if record.cached_at
+                        else None
+                    ),
+                    "profile": {
+                        "ticker": record.ticker,
+                        "company_name": record.company_name,
+                        "exchange": record.exchange,
+                        "quote_type": record.quote_type,
+                        "sector": record.sector,
+                        "industry": record.industry,
+                        "business_summary": record.business_summary,
+                        "currency": record.currency,
+                        "market_cap": record.market_cap,
+                    },
+                }
+
+                if not is_cache_entry_valid(
+                    entry,
+                    current_time,
+                ):
+                    continue
+
+                profile = normalize_cached_profile(
+                    entry["profile"]
+                )
+
+                if profile.get("quote_type") != "EQUITY":
+                    continue
+
+                profiles_by_ticker[record.ticker] = profile
+
+    except Exception as error:
+
+        print(
+            f"[PROFILE_DB_DIAGNOSTIC] "
+            f"Cached profile listing failed: "
+            f"{type(error).__name__}: {error}"
+        )
+
+    # -------------------------------------------------
+    # 2. Retrieve fresh legacy JSON profiles
+    # -------------------------------------------------
+
+    with CACHE_LOCK:
+
+        for ticker, entry in _PROFILE_CACHE.items():
+
+            if ticker in profiles_by_ticker:
+                continue
+
+            if not is_cache_entry_valid(
+                entry,
+                current_time,
+            ):
+                continue
+
+            profile = entry.get("profile")
+
+            if not isinstance(profile, dict):
+                continue
+
+            normalized_profile = normalize_cached_profile(
+                profile
+            )
+
+            if normalized_profile.get("quote_type") != "EQUITY":
+                continue
+
+            profiles_by_ticker[ticker] = normalized_profile
+
+    return list(profiles_by_ticker.values())
 
 # =====================================================
 # PROFILE COMPATIBILITY
@@ -470,7 +838,6 @@ def are_profiles_compatible(
 ) -> bool:
     """
     Check whether two companies belong to the same:
-
     - Exchange
     - Sector
     - Industry
@@ -503,7 +870,6 @@ def are_profiles_compatible(
     for field in required_fields:
 
         target_value = target_profile.get(field)
-
         candidate_value = candidate_profile.get(field)
 
         if not target_value or not candidate_value:
@@ -512,7 +878,6 @@ def are_profiles_compatible(
         if str(target_value).strip().casefold() != str(
             candidate_value
         ).strip().casefold():
-
             return False
 
     target_ticker = str(
@@ -530,44 +895,3 @@ def are_profiles_compatible(
         return False
 
     return True
-
-
-# =====================================================
-# GET NON-EXPIRED CACHED PROFILES
-# =====================================================
-
-def get_cached_company_profiles() -> list[dict[str, Any]]:
-    """
-    Return only valid, non-expired cached company profiles.
-
-    Expired or malformed cache entries are excluded so
-    peer discovery can retrieve updated information.
-
-    Exchange codes are normalized before returning profiles.
-    """
-
-    current_time = time.time()
-
-    with CACHE_LOCK:
-
-        profiles = []
-
-        for entry in _PROFILE_CACHE.values():
-
-            if not is_cache_entry_valid(
-                entry,
-                current_time,
-            ):
-                continue
-
-            profile = entry.get("profile")
-
-            normalized_profile = normalize_cached_profile(
-                profile
-            )
-
-            profiles.append(
-                normalized_profile
-            )
-
-        return profiles

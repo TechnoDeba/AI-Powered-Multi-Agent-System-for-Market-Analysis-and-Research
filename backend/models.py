@@ -2,6 +2,7 @@
 from sqlalchemy import (
     String,
     Integer,
+    Float,
     DateTime,
     Text,
     Boolean,
@@ -363,5 +364,63 @@ class UserPreference(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
+        nullable=False
+    )
+
+# ============================================================
+# COMPANY PROFILE MODEL
+# ============================================================
+
+class CompanyProfile(Base):
+    __tablename__ = "company_profiles"
+
+    ticker: Mapped[str] = mapped_column(
+        String(20),
+        primary_key=True
+    )
+
+    company_name: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False
+    )
+
+    exchange: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False
+    )
+
+    quote_type: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False
+    )
+
+    sector: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False
+    )
+
+    industry: Mapped[str] = mapped_column(
+        String(200),
+        nullable=False
+    )
+
+    business_summary: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True
+    )
+
+    currency: Mapped[str] = mapped_column(
+        String(10),
+        nullable=False
+    )
+
+    market_cap: Mapped[float | None] = mapped_column(
+        Float,
+        nullable=True
+    )
+
+    cached_at: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
         nullable=False
     )
