@@ -1359,6 +1359,15 @@ def run_supervisor(
 
     except Exception as error:
 
+        import traceback
+
+        print(
+            f"\nSUPERVISOR WORKFLOW FAILED "
+            f"FOR RESEARCH {research_request.get('research_id')}"
+        )
+
+        traceback.print_exc()
+
         return {
             "overall_status": "Failed",
             "final_report": None,
