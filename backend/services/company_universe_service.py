@@ -6,6 +6,10 @@ import threading
 import pandas as pd
 import requests
 
+from services.company_profile_service import (
+    get_cached_company_profiles,
+    normalize_exchange_name,
+)
 
 # =====================================================
 # CONFIGURATION
@@ -39,6 +43,7 @@ EXPECTED_COLUMNS = [
 
 SUPPORTED_EXCHANGES = {
     "NSE",
+    "BSE",
     "NASDAQ",
     "NYSE",
 }
@@ -385,19 +390,91 @@ def get_nyse_companies() -> pd.DataFrame:
 
     return result
 
+# =====================================================
+# POSTGRESQL COMPANY UNIVERSE
+# =====================================================
+
+def get_database_company_universe(
+    exchange: str,
+) -> pd.DataFrame:
+    """
+    Build an exchange-specific company universe
+    from fresh PostgreSQL and JSON cached profiles.
+    """
+
+    profiles = get_cached_company_profiles()
+
+    if not isinstance(profiles, list):
+        return pd.DataFrame(columns=EXPECTED_COLUMNS)
+
+    records = []
+
+    for profile in profiles:
+
+        if not isinstance(profile, dict):
+            continue
+
+        profile_exchange = normalize_exchange_name(
+            profile.get("exchange")
+        )
+
+        if profile_exchange != exchange:
+            continue
+
+        if str(
+            profile.get("quote_type") or ""
+        ).strip().upper() != "EQUITY":
+            continue
+
+        ticker = profile.get("ticker")
+        company_name = profile.get("company_name")
+
+        if not isinstance(ticker, str):
+            continue
+
+        if not isinstance(company_name, str):
+            continue
+
+        ticker = ticker.strip().upper()
+        company_name = company_name.strip()
+
+        if not ticker or not company_name:
+            continue
+
+        records.append({
+            "symbol": ticker,
+            "company_name": company_name,
+            "exchange": exchange,
+        })
+
+    if not records:
+        return pd.DataFrame(columns=EXPECTED_COLUMNS)
+
+    dataframe = pd.DataFrame(records)
+
+    return standardize_company_dataframe(
+        dataframe,
+        exchange,
+    )
 
 # =====================================================
 # CACHED COMPANY UNIVERSE
 # =====================================================
+
 
 def get_company_universe(
     exchange: str,
     force_refresh: bool = False,
 ) -> pd.DataFrame:
     """
-    Return the company universe for an exchange.
+    Return an exchange-specific company universe.
 
-    Results are cached in memory for 24 hours.
+    Retrieval priority:
+    1. PostgreSQL-backed cached company profiles.
+    2. Legacy JSON cache through the profile service.
+    3. External exchange listing downloads (where supported).
+
+    Successful results are cached in memory for 24 hours.
     """
 
     if (
@@ -408,7 +485,9 @@ def get_company_universe(
             "Exchange must be a non-empty string."
         )
 
-    exchange = exchange.strip().upper()
+    exchange = normalize_exchange_name(
+        exchange.strip()
+    )
 
     if exchange not in SUPPORTED_EXCHANGES:
         raise ValueError(
@@ -433,30 +512,78 @@ def get_company_universe(
         if cache_valid and not force_refresh:
             return _CACHE[exchange].copy()
 
-        if exchange == "NSE":
+        # --------------------------------------------------
+        # 1. TRY DATABASE / PROFILE CACHE FIRST
+        # --------------------------------------------------
 
-            dataframe = get_nse_companies()
+        try:
 
-        elif exchange == "NASDAQ":
-
-            dataframe = get_nasdaq_companies()
-
-        elif exchange == "NYSE":
-
-            dataframe = get_nyse_companies()
-
-        else:
-
-            raise ValueError(
-                f"Unsupported exchange: {exchange}"
+            dataframe = get_database_company_universe(
+                exchange
             )
 
+            if not dataframe.empty:
+
+                print(
+                    f"[COMPANY_UNIVERSE] "
+                    f"{exchange}: Loaded "
+                    f"{len(dataframe)} cached company profiles."
+                )
+
+        except Exception as error:
+
+            print(
+                f"[COMPANY_UNIVERSE_DIAGNOSTIC] "
+                f"Cached {exchange} lookup failed: "
+                f"{type(error).__name__}: {error}"
+            )
+
+            dataframe = pd.DataFrame(
+                columns=EXPECTED_COLUMNS
+            )
+
+        # --------------------------------------------------
+        # 2. FALL BACK TO EXTERNAL EXCHANGE LISTINGS
+        # --------------------------------------------------
+
         if dataframe.empty:
+
+            print(
+                f"[COMPANY_UNIVERSE] "
+                f"{exchange}: No cached profiles available. "
+                f"Trying external listing source."
+            )
+
+            if exchange == "NSE":
+
+                dataframe = get_nse_companies()
+
+            elif exchange == "NASDAQ":
+
+                dataframe = get_nasdaq_companies()
+
+            elif exchange == "NYSE":
+
+                dataframe = get_nyse_companies()
+
+            elif exchange == "BSE":
+
+                raise ValueError(
+                    "No cached BSE company profiles are "
+                    "available and no BSE listing fallback "
+                    "is configured."
+                )
+
+        if dataframe.empty:
+
             raise ValueError(
                 f"No companies found for {exchange}."
             )
 
-        # Update cache only after successful retrieval.
+        # --------------------------------------------------
+        # 3. UPDATE IN-MEMORY CACHE
+        # --------------------------------------------------
+
         _CACHE[exchange] = dataframe.copy()
 
         _CACHE_TIMESTAMPS[exchange] = time.time()

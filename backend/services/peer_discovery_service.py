@@ -31,6 +31,7 @@ MAX_INTERNATIONAL_SCREEN_MAX_CANDIDATES = 500
 
 SUPPORTED_EXCHANGES = {
     "NSE",
+    "BSE",
     "NASDAQ",
     "NYSE",
 }
@@ -504,6 +505,7 @@ def get_exchange_from_ticker(
 # NORMALIZE TICKERS
 # =====================================================
 
+
 def normalize_company_ticker(
     symbol: Any,
     exchange: str,
@@ -513,17 +515,34 @@ def normalize_company_ticker(
         return None
 
     symbol = str(symbol).strip().upper()
+    exchange = normalize_exchange_name(exchange)
 
     if not symbol:
         return None
 
+    # NSE
     if exchange == "NSE":
 
         if symbol.endswith(".NS"):
             return symbol
 
+        if symbol.endswith(".BO"):
+            return None
+
         return f"{symbol}.NS"
 
+    # BSE
+    if exchange == "BSE":
+
+        if symbol.endswith(".BO"):
+            return symbol
+
+        if symbol.endswith(".NS"):
+            return None
+
+        return f"{symbol}.BO"
+
+    # NASDAQ / NYSE
     if exchange in ("NASDAQ", "NYSE"):
 
         if symbol.endswith((".NS", ".BO")):
