@@ -587,7 +587,7 @@ def analyze_news_articles(
 
                 "sentiment_scores": None,
 
-                "model_name": "ProsusAI/finbert",
+                "model_name": "tinylens/financial-sentiment-small",
 
                 "error": sentiment_result["error"]
 

@@ -1,19 +1,19 @@
-
 from threading import Lock
 
-import torch
+import numpy as np
+import onnxruntime as ort
 
-from transformers import (
-    AutoTokenizer,
-    AutoModelForSequenceClassification
-)
+from huggingface_hub import hf_hub_download
+from transformers import AutoTokenizer
 
 
 # --------------------------------------------------
 # 1. MODEL CONFIGURATION
 # --------------------------------------------------
 
-MODEL_NAME = "ProsusAI/finbert"
+MODEL_NAME = "tinylens/financial-sentiment-small"
+
+MODEL_FILE = "onnx/model_quantized.onnx"
 
 BATCH_SIZE = 2
 MAX_LENGTH = 256
@@ -26,47 +26,90 @@ LABEL_MAPPING = {
 
 
 # --------------------------------------------------
-# 2. FINBERT SERVICE
+# 2. FINANCIAL SENTIMENT SERVICE
 # --------------------------------------------------
 
 class FinBERTService:
+    """
+    Backward-compatible service interface.
+
+    Uses TinyLens Financial Sentiment Small INT8
+    with ONNX Runtime instead of PyTorch inference.
+    """
 
     def __init__(self):
 
-        print("Loading original pretrained FinBERT...")
+        print("Loading TinyLens INT8 financial sentiment model...")
 
-        self.device = torch.device("cpu")
+        # --------------------------------------------------
+        # DOWNLOAD / LOCATE MODEL
+        # --------------------------------------------------
 
-        # Limit CPU thread usage to reduce resource overhead.
-        torch.set_num_threads(1)
+        model_path = hf_hub_download(
+            repo_id=MODEL_NAME,
+            filename=MODEL_FILE
+        )
 
-        # Inter-op threads must be configured before
-        # PyTorch starts inter-op parallel work.
-        try:
-            torch.set_num_interop_threads(1)
+        # --------------------------------------------------
+        # LOAD TOKENIZER
+        # --------------------------------------------------
 
-        except RuntimeError as error:
-
-            print(
-                "FinBERT inter-op thread setting was already initialized:",
-                error
-            )
-
-        # Load tokenizer.
         self.tokenizer = AutoTokenizer.from_pretrained(
             MODEL_NAME
         )
 
-        # Load pretrained FinBERT model.
-        self.model = AutoModelForSequenceClassification.from_pretrained(
-            MODEL_NAME
+        # --------------------------------------------------
+        # CONFIGURE ONNX RUNTIME
+        # --------------------------------------------------
+
+        session_options = ort.SessionOptions()
+
+        session_options.intra_op_num_threads = 1
+        session_options.inter_op_num_threads = 1
+
+        session_options.execution_mode = (
+            ort.ExecutionMode.ORT_SEQUENTIAL
         )
 
-        self.model.to(self.device)
-        self.model.eval()
+        session_options.graph_optimization_level = (
+            ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        )
 
-        print("FinBERT loaded successfully.")
-        print("Device:", self.device)
+        # --------------------------------------------------
+        # LOAD QUANTIZED MODEL
+        # --------------------------------------------------
+
+        self.session = ort.InferenceSession(
+            model_path,
+            sess_options=session_options,
+            providers=["CPUExecutionProvider"]
+        )
+
+        self.input_names = {
+            item.name
+            for item in self.session.get_inputs()
+        }
+
+        self.output_name = (
+            self.session.get_outputs()[0].name
+        )
+
+        required_inputs = {
+            "input_ids",
+            "attention_mask"
+        }
+
+        if not required_inputs.issubset(self.input_names):
+
+            raise RuntimeError(
+                "Unexpected ONNX model inputs: "
+                f"{self.input_names}"
+            )
+
+        print("TinyLens INT8 model loaded successfully.")
+        print("Model:", MODEL_NAME)
+        print("Provider:", self.session.get_providers())
+        print("Maximum input length:", MAX_LENGTH)
 
 
     # --------------------------------------------------
@@ -78,27 +121,75 @@ class FinBERTService:
         if not texts:
             return []
 
+        # --------------------------------------------------
+        # TOKENIZATION
+        # --------------------------------------------------
+
         inputs = self.tokenizer(
             texts,
-            return_tensors="pt",
+            return_tensors="np",
             truncation=True,
             padding=True,
             max_length=MAX_LENGTH
         )
 
-        inputs = {
-            key: value.to(self.device)
-            for key, value in inputs.items()
+        # ONNX graph expects input_ids and attention_mask.
+        feeds = {
+            name: inputs[name]
+            for name in self.input_names
         }
 
-        with torch.inference_mode():
+        # --------------------------------------------------
+        # ONNX INFERENCE
+        # --------------------------------------------------
 
-            outputs = self.model(**inputs)
+        logits = self.session.run(
+            [self.output_name],
+            feeds
+        )[0]
 
-            probabilities = torch.softmax(
-                outputs.logits,
-                dim=1
+        logits = np.asarray(
+            logits,
+            dtype=np.float32
+        )
+
+        if (
+            logits.ndim != 2
+            or logits.shape[0] != len(texts)
+            or logits.shape[1] != len(LABEL_MAPPING)
+        ):
+
+            raise RuntimeError(
+                "Unexpected sentiment model output shape: "
+                f"{logits.shape}"
             )
+
+        # --------------------------------------------------
+        # SOFTMAX
+        # --------------------------------------------------
+
+        shifted_logits = (
+            logits - np.max(
+                logits,
+                axis=1,
+                keepdims=True
+            )
+        )
+
+        exp_logits = np.exp(shifted_logits)
+
+        probabilities = (
+            exp_logits
+            / np.sum(
+                exp_logits,
+                axis=1,
+                keepdims=True
+            )
+        )
+
+        # --------------------------------------------------
+        # FORMAT RESULTS
+        # --------------------------------------------------
 
         results = []
 
@@ -106,7 +197,7 @@ class FinBERTService:
 
             scores = {
                 LABEL_MAPPING[index]: round(
-                    float(probability[index].item()),
+                    float(probability[index]),
                     4
                 )
                 for index in range(len(probability))
@@ -118,10 +209,15 @@ class FinBERTService:
             )
 
             results.append({
+
                 "sentiment": predicted_sentiment,
+
                 "confidence": scores[predicted_sentiment],
+
                 "sentiment_scores": scores,
+
                 "model_name": MODEL_NAME
+
             })
 
         return results
@@ -217,7 +313,10 @@ def get_finbert_service():
 
             if finbert_service is None:
 
-                print("Initializing FinBERT for the first time...")
+                print(
+                    "Initializing TinyLens financial sentiment "
+                    "for the first time..."
+                )
 
                 finbert_service = FinBERTService()
 
