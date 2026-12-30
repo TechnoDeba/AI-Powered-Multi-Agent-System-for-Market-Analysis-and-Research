@@ -2,6 +2,8 @@
 import json
 
 from sqlalchemy import text
+from functools import wraps
+from contextlib import contextmanager
 from sqlalchemy.orm import Session
 
 from fastapi import (
@@ -12,7 +14,7 @@ from fastapi import (
     status,
 )
 
-from database import get_db, SessionLocal
+from database import get_db, SessionLocal, engine
 
 from models import ResearchTask, AgentTask, User
 
@@ -72,6 +74,117 @@ SPECIALIST_AGENTS = [
     "news",
     "risk",
 ]
+
+
+
+
+@contextmanager
+def supervisor_execution_locks(research_id: int):
+    """
+    Hold global and per-research session-level advisory locks
+    throughout Supervisor execution.
+    """
+
+    lock_connection = engine.connect()
+
+    global_lock_acquired = False
+    research_lock_acquired = False
+
+    try:
+        global_lock_acquired = bool(
+            lock_connection.execute(
+                text(
+                    "SELECT pg_try_advisory_lock("
+                    ":lock_namespace, :lock_id)"
+                ),
+                {
+                    "lock_namespace": GLOBAL_SUPERVISOR_LOCK_NAMESPACE,
+                    "lock_id": GLOBAL_SUPERVISOR_LOCK_ID,
+                },
+            ).scalar()
+        )
+
+        lock_connection.commit()
+
+        if not global_lock_acquired:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Another Supervisor workflow is currently "
+                    "running. Please try again later."
+                ),
+            )
+
+        research_lock_acquired = bool(
+            lock_connection.execute(
+                text(
+                    "SELECT pg_try_advisory_lock("
+                    ":lock_namespace, :research_id)"
+                ),
+                {
+                    "lock_namespace": EXECUTION_LOCK_NAMESPACE,
+                    "research_id": research_id,
+                },
+            ).scalar()
+        )
+
+        lock_connection.commit()
+
+        if not research_lock_acquired:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Another agent or Supervisor workflow "
+                    "is already running for this research."
+                ),
+            )
+
+        yield
+
+    finally:
+        try:
+            if research_lock_acquired:
+                lock_connection.execute(
+                    text(
+                        "SELECT pg_advisory_unlock("
+                        ":lock_namespace, :research_id)"
+                    ),
+                    {
+                        "lock_namespace": EXECUTION_LOCK_NAMESPACE,
+                        "research_id": research_id,
+                    },
+                )
+                lock_connection.commit()
+
+            if global_lock_acquired:
+                lock_connection.execute(
+                    text(
+                        "SELECT pg_advisory_unlock("
+                        ":lock_namespace, :lock_id)"
+                    ),
+                    {
+                        "lock_namespace": GLOBAL_SUPERVISOR_LOCK_NAMESPACE,
+                        "lock_id": GLOBAL_SUPERVISOR_LOCK_ID,
+                    },
+                )
+                lock_connection.commit()
+
+        except Exception:
+            # Never return a connection with an uncertain
+            # advisory-lock state to the connection pool.
+            lock_connection.invalidate()
+            raise
+
+        finally:
+            lock_connection.close()
+
+
+def with_supervisor_locks(func):
+    @wraps(func)
+    def wrapper(research_id: int, *args, **kwargs):
+        with supervisor_execution_locks(research_id):
+            return func(research_id, *args, **kwargs)
+    return wrapper
 
 
 # =====================================================
@@ -331,6 +444,7 @@ def execute_independent_agent(
     "/{research_id}/supervisor",
     response_model=SupervisorExecutionResponse,
 )
+@with_supervisor_locks
 def execute_supervisor(
     research_id: int,
     request: SupervisorExecutionRequest,
@@ -378,61 +492,11 @@ def execute_supervisor(
         )
 
     # -------------------------------------------------
-    # ACQUIRE SHARED EXECUTION LOCK
+    # -------------------------------------------------
+    # CHECK FOR AN ALREADY PROCESSING AGENT
     # -------------------------------------------------
 
     try:
-        # -------------------------------------------------
-        # ACQUIRE GLOBAL SUPERVISOR LOCK
-        # -------------------------------------------------
-
-        global_lock_acquired = db.execute(
-            text(
-                "SELECT pg_try_advisory_xact_lock("
-                ":lock_namespace, :lock_id)"
-            ),
-            {
-                "lock_namespace": GLOBAL_SUPERVISOR_LOCK_NAMESPACE,
-                "lock_id": GLOBAL_SUPERVISOR_LOCK_ID,
-            },
-        ).scalar()
-
-        if not global_lock_acquired:
-
-            db.rollback()
-
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "Another Supervisor workflow is currently "
-                    "running. Please try again later."
-                ),
-            )
-        lock_acquired = db.execute(
-            text(
-                "SELECT pg_try_advisory_xact_lock("
-                ":lock_namespace, :research_id)"
-            ),
-            {
-                "lock_namespace": EXECUTION_LOCK_NAMESPACE,
-                "research_id": research_id,
-            },
-        ).scalar()
-
-        if not lock_acquired:
-
-            db.rollback()
-
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    "Another agent or Supervisor workflow "
-                    "is already running for this research."
-                ),
-            )
-
-        # Check whether an agent was already processing
-        # before the shared lock was acquired.
 
         processing_task = db.query(AgentTask).filter(
             AgentTask.research_id == research_id,
@@ -440,8 +504,6 @@ def execute_supervisor(
         ).first()
 
         if processing_task is not None:
-
-            db.rollback()
 
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -452,7 +514,6 @@ def execute_supervisor(
             )
 
     except HTTPException:
-
         raise
 
     except Exception as error:
@@ -461,13 +522,9 @@ def execute_supervisor(
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=(
-                "Unable to acquire the research "
-                "execution lock."
-            ),
+            detail="Unable to check the research execution status.",
         ) from error
 
-    # -------------------------------------------------
     # PREPARE SUPERVISOR REQUEST
     # -------------------------------------------------
 
@@ -485,6 +542,10 @@ def execute_supervisor(
     }
 
     # -------------------------------------------------
+
+    # Release the request DB transaction before the long workflow.
+    db.rollback()
+
     # EXECUTE SUPERVISOR
     # -------------------------------------------------
 
@@ -680,7 +741,7 @@ def execute_supervisor(
 
             research_task.status = "Failed"
 
-        # This commit releases the shared advisory lock.
+        # Persist the final report. Supervisor advisory locks are released separately by the lock context manager.
 
         db.commit()
 
