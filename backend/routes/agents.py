@@ -1,4 +1,7 @@
-
+import os
+import time
+import threading
+import psutil
 import json
 
 from sqlalchemy import text
@@ -47,6 +50,56 @@ from agents.schemas import (
     AgentAttemptResponse,
 )
 
+def monitor_process_memory(research_id: int, interval: int = 2):
+    """
+    Monitor current process RSS memory during research execution.
+    """
+
+    process = psutil.Process(os.getpid())
+    stop_event = threading.Event()
+
+    start_time = time.time()
+    initial_memory = process.memory_info().rss
+    peak_memory = [initial_memory]
+
+    print(
+        f"[MEMORY] Research #{research_id} START | "
+        f"PID={process.pid} | "
+        f"RSS={initial_memory / (1024 ** 2):.2f} MB"
+    )
+
+    def sample_memory():
+        while not stop_event.wait(interval):
+            try:
+                current_memory = process.memory_info().rss
+
+                peak_memory[0] = max(
+                    peak_memory[0],
+                    current_memory,
+                )
+
+                print(
+                    f"[MEMORY] Research #{research_id} SAMPLE | "
+                    f"RSS={current_memory / (1024 ** 2):.2f} MB | "
+                    f"PEAK={peak_memory[0] / (1024 ** 2):.2f} MB"
+                )
+
+            except psutil.Error as error:
+                print(
+                    f"[MEMORY] Research #{research_id} "
+                    f"MONITOR ERROR: {error}"
+                )
+                break
+
+    monitor_thread = threading.Thread(
+        target=sample_memory,
+        daemon=True,
+        name=f"memory-monitor-{research_id}",
+    )
+
+    monitor_thread.start()
+
+    return stop_event, monitor_thread, peak_memory, start_time
 
 router = APIRouter(
     prefix="/agents",
@@ -899,8 +952,19 @@ def run_supervisor_background(
     """
 
     db = SessionLocal()
+    monitor_stop = None
+    monitor_thread = None
+    peak_memory = None
+    start_time = None
 
     try:
+
+        (
+            monitor_stop,
+            monitor_thread,
+            peak_memory,
+            start_time,
+        ) = monitor_process_memory(research_id)
 
         # -------------------------------------------------
         # LOAD RESEARCH TASK
@@ -984,8 +1048,51 @@ def run_supervisor_background(
 
     finally:
 
-        db.close()
+        # -------------------------------------------------
+        # FINALIZE MEMORY MONITORING
+        # -------------------------------------------------
 
+        if monitor_stop is not None:
+            monitor_stop.set()
+
+        if monitor_thread is not None:
+            monitor_thread.join(timeout=3)
+
+        if peak_memory is not None and start_time is not None:
+
+            try:
+                final_memory = psutil.Process(
+                    os.getpid()
+                ).memory_info().rss
+
+                peak_memory[0] = max(
+                    peak_memory[0],
+                    final_memory,
+                )
+
+                elapsed_time = time.time() - start_time
+
+                print(
+                    f"[MEMORY] Research #{research_id} FINAL | "
+                    f"PID={os.getpid()} | "
+                    f"FINAL_RSS={final_memory / (1024 ** 2):.2f} MB | "
+                    f"OBSERVED_PEAK={peak_memory[0] / (1024 ** 2):.2f} MB | "
+                    f"DURATION={elapsed_time:.2f} seconds"
+                )
+
+            except psutil.Error as error:
+
+                print(
+                    f"[MEMORY] Research #{research_id} "
+                    f"FINAL MONITOR ERROR: {error}"
+                )
+
+        # -------------------------------------------------
+        # CLOSE DATABASE SESSION
+        # -------------------------------------------------
+
+        db.close()
+    
 # =====================================================
 # 3. GET AGENT EXECUTION HISTORY
 # =====================================================
