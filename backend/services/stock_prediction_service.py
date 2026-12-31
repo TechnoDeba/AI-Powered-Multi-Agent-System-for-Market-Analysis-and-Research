@@ -813,7 +813,7 @@ def create_prediction_models():
                 min_samples_leaf=8,
                 max_features=0.7,
                 random_state=42,
-                n_jobs=-1
+                n_jobs=1
             )
         )
     ])
@@ -1741,24 +1741,35 @@ def generate_future_forecast_path(
     # 1. BUILD MULTI-OUTPUT TARGETS
     # -----------------------------------------------------
 
-    forecast_df = df.copy()
+    close_prices = df["close"].to_numpy(dtype=float)
 
-    target_columns = []
+    target_values = np.empty(
+        (len(df), horizon),
+        dtype=float
+    )
 
     for session in range(1, horizon + 1):
 
-        target_column = (
-            f"_future_return_{session}d"
-        )
-
-        forecast_df[target_column] = (
-            forecast_df["close"].shift(-session) /
-            forecast_df["close"]
+        target_values[:, session - 1] = (
+            df["close"].shift(-session).to_numpy(dtype=float)
+            / close_prices
         ) - 1
 
-        target_columns.append(
-            target_column
-        )
+    target_columns = [
+        f"_future_return_{session}d"
+        for session in range(1, horizon + 1)
+    ]
+
+    target_df = pd.DataFrame(
+        target_values,
+        columns=target_columns,
+        index=df.index
+    )
+
+    forecast_df = pd.concat(
+        [df, target_df],
+        axis=1
+    )
 
     # -----------------------------------------------------
     # 2. CLEAN TRAINING DATA
@@ -1841,7 +1852,7 @@ def generate_future_forecast_path(
                 min_samples_leaf=8,
                 max_features=0.7,
                 random_state=42,
-                n_jobs=-1
+                n_jobs=1
             )
         )
     ])
