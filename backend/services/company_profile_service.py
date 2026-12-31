@@ -1,6 +1,7 @@
 
 import json
 import os
+import sys
 import threading
 import time
 from typing import Any
@@ -540,7 +541,23 @@ def get_company_profile(
     try:
 
         stock = yf.Ticker(ticker)
+
+        print(
+            f"[YAHOO_ENV_DIAGNOSTIC] "
+            f"Python={sys.version.split()[0]} | "
+            f"yfinance={yf.__version__} | "
+            f"Ticker={ticker}"
+        )
+
         info = stock.info or {}
+
+        print(
+            f"[YAHOO_RESPONSE_DIAGNOSTIC] "
+            f"Ticker={ticker} | "
+            f"Type={type(info).__name__} | "
+            f"Keys={list(info.keys())[:20] if isinstance(info, dict) else 'Not a dictionary'} | "
+            f"quoteType={info.get('quoteType') if isinstance(info, dict) else 'Unavailable'}"
+        )
 
         if not isinstance(info, dict) or not info:
 
