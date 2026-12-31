@@ -587,7 +587,7 @@ def analyze_news_articles(
 
                 "sentiment_scores": None,
 
-                "model_name": "tinylens/financial-sentiment-small",
+                "model_name": "marketmind/financial-sentiment-tfidf",
 
                 "error": sentiment_result["error"]
 

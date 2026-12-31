@@ -1,27 +1,27 @@
+from pathlib import Path
 from threading import Lock
 
-import numpy as np
-import onnxruntime as ort
-
-from huggingface_hub import hf_hub_download
-from transformers import AutoTokenizer
+import joblib
 
 
 # --------------------------------------------------
 # 1. MODEL CONFIGURATION
 # --------------------------------------------------
 
-MODEL_NAME = "tinylens/financial-sentiment-small"
+MODEL_NAME = "marketmind/financial-sentiment-tfidf"
 
-MODEL_FILE = "onnx/model_quantized.onnx"
+MODEL_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "models"
+    / "financial_sentiment_tfidf.joblib"
+)
 
-BATCH_SIZE = 2
-MAX_LENGTH = 256
+BATCH_SIZE = 16
 
-LABEL_MAPPING = {
-    0: "positive",
-    1: "negative",
-    2: "neutral"
+LABELS = {
+    "positive",
+    "negative",
+    "neutral"
 }
 
 
@@ -31,86 +31,51 @@ LABEL_MAPPING = {
 
 class FinBERTService:
     """
-    Backward-compatible service interface.
+    Backward-compatible sentiment service interface.
 
-    Uses TinyLens Financial Sentiment Small INT8
-    with ONNX Runtime instead of PyTorch inference.
+    Uses a lightweight TF-IDF + Logistic Regression
+    classifier instead of neural-network inference.
+
+    The original class name is retained to avoid
+    breaking existing imports.
     """
 
     def __init__(self):
 
-        print("Loading TinyLens INT8 financial sentiment model...")
+        print("Loading MarketMind TF-IDF sentiment model...")
 
-        # --------------------------------------------------
-        # DOWNLOAD / LOCATE MODEL
-        # --------------------------------------------------
-
-        model_path = hf_hub_download(
-            repo_id=MODEL_NAME,
-            filename=MODEL_FILE
-        )
-
-        # --------------------------------------------------
-        # LOAD TOKENIZER
-        # --------------------------------------------------
-
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            MODEL_NAME
-        )
-
-        # --------------------------------------------------
-        # CONFIGURE ONNX RUNTIME
-        # --------------------------------------------------
-
-        session_options = ort.SessionOptions()
-
-        session_options.intra_op_num_threads = 1
-        session_options.inter_op_num_threads = 1
-
-        session_options.execution_mode = (
-            ort.ExecutionMode.ORT_SEQUENTIAL
-        )
-
-        session_options.graph_optimization_level = (
-            ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        )
-
-        # --------------------------------------------------
-        # LOAD QUANTIZED MODEL
-        # --------------------------------------------------
-
-        self.session = ort.InferenceSession(
-            model_path,
-            sess_options=session_options,
-            providers=["CPUExecutionProvider"]
-        )
-
-        self.input_names = {
-            item.name
-            for item in self.session.get_inputs()
-        }
-
-        self.output_name = (
-            self.session.get_outputs()[0].name
-        )
-
-        required_inputs = {
-            "input_ids",
-            "attention_mask"
-        }
-
-        if not required_inputs.issubset(self.input_names):
-
-            raise RuntimeError(
-                "Unexpected ONNX model inputs: "
-                f"{self.input_names}"
+        if not MODEL_PATH.is_file():
+            raise FileNotFoundError(
+                f"Sentiment model not found: {MODEL_PATH}"
             )
 
-        print("TinyLens INT8 model loaded successfully.")
-        print("Model:", MODEL_NAME)
-        print("Provider:", self.session.get_providers())
-        print("Maximum input length:", MAX_LENGTH)
+        self.model = joblib.load(MODEL_PATH)
 
+        if not hasattr(self.model, "predict_proba"):
+            raise RuntimeError(
+                "Loaded sentiment model does not support "
+                "probability predictions."
+            )
+
+        if not hasattr(self.model, "classes_"):
+            raise RuntimeError(
+                "Loaded sentiment model has no class labels."
+            )
+
+        self.classes = [
+            str(label).lower()
+            for label in self.model.classes_
+        ]
+
+        if set(self.classes) != LABELS or len(self.classes) != 3:
+            raise RuntimeError(
+                f"Unexpected sentiment classes: {self.classes}"
+            )
+
+        print("MarketMind TF-IDF sentiment model loaded.")
+        print("Model:", MODEL_NAME)
+        print("Model path:", MODEL_PATH)
+        print("Classes:", self.classes)
 
     # --------------------------------------------------
     # 3. INTERNAL PREDICTION METHOD
@@ -121,107 +86,45 @@ class FinBERTService:
         if not texts:
             return []
 
-        # --------------------------------------------------
-        # TOKENIZATION
-        # --------------------------------------------------
-
-        inputs = self.tokenizer(
-            texts,
-            return_tensors="np",
-            truncation=True,
-            padding=True,
-            max_length=MAX_LENGTH
-        )
-
-        # ONNX graph expects input_ids and attention_mask.
-        feeds = {
-            name: inputs[name]
-            for name in self.input_names
-        }
-
-        # --------------------------------------------------
-        # ONNX INFERENCE
-        # --------------------------------------------------
-
-        logits = self.session.run(
-            [self.output_name],
-            feeds
-        )[0]
-
-        logits = np.asarray(
-            logits,
-            dtype=np.float32
-        )
+        probabilities = self.model.predict_proba(texts)
 
         if (
-            logits.ndim != 2
-            or logits.shape[0] != len(texts)
-            or logits.shape[1] != len(LABEL_MAPPING)
+            probabilities.ndim != 2
+            or probabilities.shape[0] != len(texts)
+            or probabilities.shape[1] != len(self.classes)
         ):
-
             raise RuntimeError(
                 "Unexpected sentiment model output shape: "
-                f"{logits.shape}"
+                f"{probabilities.shape}"
             )
-
-        # --------------------------------------------------
-        # SOFTMAX
-        # --------------------------------------------------
-
-        shifted_logits = (
-            logits - np.max(
-                logits,
-                axis=1,
-                keepdims=True
-            )
-        )
-
-        exp_logits = np.exp(shifted_logits)
-
-        probabilities = (
-            exp_logits
-            / np.sum(
-                exp_logits,
-                axis=1,
-                keepdims=True
-            )
-        )
-
-        # --------------------------------------------------
-        # FORMAT RESULTS
-        # --------------------------------------------------
 
         results = []
 
-        for probability in probabilities:
+        for probability_row in probabilities:
 
             scores = {
-                LABEL_MAPPING[index]: round(
-                    float(probability[index]),
-                    4
+                label: round(float(probability), 4)
+                for label, probability in zip(
+                    self.classes,
+                    probability_row
                 )
-                for index in range(len(probability))
             }
 
-            predicted_sentiment = max(
-                scores,
-                key=scores.get
-            )
+            predicted_index = int(probability_row.argmax())
+
+            predicted_sentiment = self.classes[predicted_index]
 
             results.append({
-
                 "sentiment": predicted_sentiment,
-
-                "confidence": scores[predicted_sentiment],
-
+                "confidence": round(
+                    float(probability_row[predicted_index]),
+                    4
+                ),
                 "sentiment_scores": scores,
-
                 "model_name": MODEL_NAME
-
             })
 
         return results
-
 
     # --------------------------------------------------
     # 4. SINGLE TEXT SENTIMENT ANALYSIS
@@ -230,7 +133,6 @@ class FinBERTService:
     def analyze_sentiment(self, text: str) -> dict:
 
         if not isinstance(text, str) or not text.strip():
-
             raise ValueError(
                 "Input text cannot be empty."
             )
@@ -238,7 +140,6 @@ class FinBERTService:
         results = self._predict_batch([text])
 
         return results[0]
-
 
     # --------------------------------------------------
     # 5. BATCH SENTIMENT ANALYSIS
@@ -251,7 +152,6 @@ class FinBERTService:
     ) -> list[dict]:
 
         if not isinstance(texts, list):
-
             raise TypeError(
                 "Input must be a list of text strings."
             )
@@ -261,7 +161,6 @@ class FinBERTService:
             or isinstance(batch_size, bool)
             or batch_size < 1
         ):
-
             raise ValueError(
                 "Batch size must be a positive integer."
             )
@@ -272,7 +171,6 @@ class FinBERTService:
         for index, text in enumerate(texts):
 
             if not isinstance(text, str) or not text.strip():
-
                 raise ValueError(
                     f"Invalid or empty text at index {index}."
                 )
@@ -314,8 +212,8 @@ def get_finbert_service():
             if finbert_service is None:
 
                 print(
-                    "Initializing TinyLens financial sentiment "
-                    "for the first time..."
+                    "Initializing MarketMind TF-IDF "
+                    "sentiment model for the first time..."
                 )
 
                 finbert_service = FinBERTService()
