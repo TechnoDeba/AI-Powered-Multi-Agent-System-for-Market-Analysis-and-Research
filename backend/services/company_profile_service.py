@@ -540,6 +540,7 @@ def get_company_profile(
 
     try:
 
+        yf.config.debug.hide_exceptions = False
         stock = yf.Ticker(ticker)
 
         print(
